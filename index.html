@@ -142,22 +142,6 @@ html[data-theme="dark"] .zbtn-ink { background: #BEF264; color: #141414; border-
 .img-card img { width: 100%; height: 135px; object-fit: cover; display: block; }
 .img-card div { padding: 6px 8px; font-size: 0.78rem; font-weight: 700; }
 
-.flashcard {
-  background: var(--bg); border: var(--border); box-shadow: 4px 4px 0 #000;
-  border-radius: 13px; min-height: 210px; padding: 20px 16px; cursor: pointer;
-  display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center;
-}
-.fc-q { font-size: 1.12rem; font-weight: 800; }
-.fc-a { font-size: 0.94rem; text-align: left; white-space: pre-line; line-height: 1.5; font-weight: 500; }
-.opt {
-  display: block; width: 100%; text-align: left; background: var(--bg); color: var(--ink);
-  border: var(--border); border-radius: 9px; padding: 10px 12px; margin: 7px 0;
-  cursor: pointer; font-weight: 700; font-size: 0.9rem;
-}
-.opt:hover { background: var(--sky); color: #141414; }
-.opt.correct { background: var(--lime); color: #141414; }
-.opt.wrong { background: #FDA4AF; color: #141414; }
-
 .footer-pill {
   background: var(--card); border: var(--border); box-shadow: var(--sh);
   border-radius: 12px; padding: 10px 18px; display: inline-flex; align-items: center;
@@ -369,11 +353,13 @@ function toggleDone(code) {
 
 function shareSite() {
   const url = location.href;
+  const title = (SITE.settings && SITE.settings.title) || document.title || 'Last Night';
   if (navigator.share) {
-    navigator.share({ title: document.title, text: 'BE IT Sem 3 Study Hub — PDFs, MindMaps, Flashcards & Audio Reader', url }).catch(() => {});
+    navigator.share({ title, text: title + ' — MindMaps & Study Files', url }).catch(() => {});
   } else if (navigator.clipboard) {
-    navigator.clipboard.writeText(url);
-    alert('Link copied! Share it with your friends:\n' + url);
+    navigator.clipboard.writeText(url).then(() => showToast('🔗 Link copied! Share with friends!')).catch(() => {});
+  } else {
+    prompt('Copy this link:', url);
   }
 }
 
@@ -408,8 +394,6 @@ function renderCards() {
   const cardRad = (SITE.settings && SITE.settings.cardRadius) || '15px';
   document.getElementById('subj-grid').innerHTML = list.map(({ s, idx }) => {
     const d = daysLeft(s.exam);
-    const fcCount = (SITE.flashcards || []).filter(c => c.code === s.code).length;
-    const qCount = (SITE.mcqs || []).filter(m => m.code === s.code).length;
     const cardBg = dark ? (s.darkBg || '#1E293B') : (s.bg || '#FFFFFF');
     const cardTxt = dark ? (s.darkTextColor || '') : (s.textColor || '');
     const imgs = s.images || [];

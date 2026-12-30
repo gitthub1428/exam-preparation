@@ -1,7 +1,7 @@
 {
-  "name": "BE IT Study Zine Hub",
-  "short_name": "Study Zine",
-  "description": "Zero-lag Study Hub with PDFs, MindMaps, Audio Readers, Flashcards & Quizzes",
+  "name": "Last Night — Study Hub",
+  "short_name": "Last Night",
+  "description": "Zero-lag Study Hub with MindMaps, Notes & Study Files",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#FAF8F3",
