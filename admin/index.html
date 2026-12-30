@@ -695,8 +695,7 @@ function moveImg(si, ii, dir) {
 }
 
 const BUILTIN_BTNS = [
-  ['guide', '📖 Guide'], ['mindmap', '🧠 MindMap'], ['reader', '🎧 Audio'],
-  ['cards', '🃏 Cards'], ['quiz', '⚡ Quiz'], ['files', '📂 Files']
+  ['guide', '📖 Guide'], ['mindmap', '🧠 MindMap'], ['files', '📂 Files']
 ];
 
 function renderPanels() {
@@ -1211,7 +1210,6 @@ async function scanDriveFolder() {
       const m = pdfs.find(p => p.name.toLowerCase() === 'mindmap.pdf');
       if (g) s.guideUrl = g.url;
       if (m) s.mindmapUrl = m.url;
-      if (!s.readerUrl && /^0[1-6]-/.test(subName)) s.readerUrl = subName + '/reader.html';
       const origPdfs = pdfs.filter(p => p.name.toLowerCase() !== 'guide.pdf' && p.name.toLowerCase() !== 'mindmap.pdf');
       if (origPdfs.length) s.originals = origPdfs;
       if ((f.images || []).length) s.images = f.images;

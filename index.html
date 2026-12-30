@@ -427,9 +427,6 @@ function renderCards() {
       <div class="btn-grid">
         ${(s.guideUrl && bOn('guide')) ? `<a class="zbtn zbtn-ink" ${bSty('guide')} href="${safeUrl(s.guideUrl)}" target="_blank" rel="noopener noreferrer">${bLbl('guide', '📖 Guide')} ↗</a>` : ''}
         ${(s.mindmapUrl && bOn('mindmap')) ? `<a class="zbtn" ${bSty('mindmap')} href="${safeUrl(s.mindmapUrl)}" target="_blank" rel="noopener noreferrer">${bLbl('mindmap', '🧠 MindMap')} ↗</a>` : ''}
-        ${(s.readerUrl && bOn('reader')) ? `<a class="zbtn" ${bSty('reader')} href="${safeUrl(s.readerUrl)}" target="_blank" rel="noopener noreferrer">${bLbl('reader', '🎧 Audio')} ↗</a>` : ''}
-        ${bOn('cards') ? `<button class="zbtn" ${bSty('cards')} onclick="openFC(${idx})">${bLbl('cards', '🃏 Cards')} (${fcCount})</button>` : ''}
-        ${bOn('quiz') ? `<button class="zbtn" ${bSty('quiz')} onclick="openQuiz(${idx})">${bLbl('quiz', '⚡ Quiz')} (${qCount})</button>` : ''}
         ${bOn('files') ? `<button class="zbtn" ${bSty('files')} onclick="openOrig(${idx})">${bLbl('files', '📂 Files')} (${origs.length}${imgs.length ? ' + ' + imgs.length + '🖼️' : ''})</button>` : ''}
         ${(s.extraButtons || []).filter(b => !b.hidden).map(b => `<a class="zbtn" style="${b.bg ? 'background:' + b.bg + ';' : ''}${b.color ? 'color:' + b.color + ';' : 'color:#141414;'}" href="${safeUrl(b.url)}" target="_blank" rel="noopener noreferrer">${b.label} ↗</a>`).join('')}
       </div>
@@ -598,11 +595,6 @@ function syncFromSheet(manual) {
     if (res && res.ok && !res.empty && res.data) {
       if (manual || res.updatedAt !== SITE.updatedAt) {
         res.data.updatedAt = res.updatedAt;
-        const defSubs = (window.DEFAULT_SITE_DATA && window.DEFAULT_SITE_DATA.subjects) || [];
-        (res.data.subjects || []).forEach(s => {
-          const def = defSubs.find(x => x.short_dir === s.short_dir || x.code === s.code);
-          if (def && !s.readerUrl && def.readerUrl) s.readerUrl = def.readerUrl;
-        });
         SITE = res.data;
         localStorage.setItem(STATE_KEY, JSON.stringify(SITE));
         renderCards();
