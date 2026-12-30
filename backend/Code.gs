@@ -1,16 +1,18 @@
 // ============================================================================
 // BE IT Sem 3 Study Hub — Google Sheets + Google Drive Backend (Apps Script)
 // ============================================================================
-// Setup:
-// 1. Create a Google Sheet -> Extensions -> Apps Script -> paste this code.
-// 2. Create a Google Drive folder (e.g. "Sem3 Study Hub") and copy its Folder ID
-//    from the URL: https://drive.google.com/drive/folders/<FOLDER_ID>
-// 3. Deploy -> New deployment -> Web app (Execute as: Me, Who has access: Anyone).
-// 4. Paste the Web App URL + Drive Folder ID in /admin -> Sync & Drive!
-// ============================================================================
 
 const DEFAULT_ADMIN_PASS = "vedant2026";
 const CHUNK_SIZE = 40000;
+const DEFAULT_SHEET_ID = "1hVBsdj8b8IIDlFRzDpfdkaIXGaaePuKlaolLupTJg64";
+
+function getSS() {
+  try {
+    const active = SpreadsheetApp.getActiveSpreadsheet();
+    if (active) return active;
+  } catch (e) {}
+  return SpreadsheetApp.openById(DEFAULT_SHEET_ID);
+}
 
 function getOrCreateSheet(ss, name) {
   let sh = ss.getSheetByName(name);
@@ -26,7 +28,7 @@ function getConfig(ss, key, fallback) {
   }
   const rows = cfg.getDataRange().getValues();
   for (let i = 1; i < rows.length; i++) {
-    if (rows[i][0] === key && rows[i][1]) return String(rows[i][1]);
+    if (rows[i][0] === key && rows[i][1] !== "") return String(rows[i][1]);
   }
   return fallback;
 }
@@ -61,17 +63,128 @@ function formatBytes(bytes) {
   return Math.round(bytes / 1024) + " KB";
 }
 
+function scanDriveIntoMap(folderId) {
+  const root = DriveApp.getFolderById(folderId);
+  const result = {};
+  const folders = root.getFolders();
+  while (folders.hasNext()) {
+    const sub = folders.next();
+    const subName = sub.getName();
+    result[subName] = { pdfs: [], images: [] };
+    const files = sub.getFiles();
+    while (files.hasNext()) {
+      const f = files.next();
+      f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      const id = f.getId();
+      const mime = f.getMimeType() || "";
+      const name = f.getName();
+      if (mime.startsWith("image/")) {
+        result[subName].images.push({
+          name: name,
+          driveId: id,
+          url: "https://drive.google.com/thumbnail?id=" + id + "&sz=w1600"
+        });
+      } else {
+        result[subName].pdfs.push({
+          name: name,
+          driveId: id,
+          url: "https://drive.google.com/file/d/" + id + "/view",
+          size: formatBytes(f.getSize()),
+          type: "pdf"
+        });
+      }
+    }
+  }
+  return result;
+}
+
+function saveStateToSheet(ss, data) {
+  const sh = getOrCreateSheet(ss, "SiteState");
+  const raw = JSON.stringify(data);
+  const now = new Date().toISOString();
+  sh.clearContents();
+  sh.getRange(1, 1, 1, 2).setValues([["updatedAt", now]]);
+  const chunks = [];
+  for (let i = 0; i < raw.length; i += CHUNK_SIZE) {
+    chunks.push([raw.slice(i, i + CHUNK_SIZE)]);
+  }
+  if (chunks.length > 0) sh.getRange(2, 1, chunks.length, 1).setValues(chunks);
+  return now;
+}
+
+function readStateFromSheet(ss) {
+  const sh = getOrCreateSheet(ss, "SiteState");
+  const lastRow = sh.getLastRow();
+  if (lastRow < 2) return null;
+  const updatedAt = sh.getRange(1, 2).getValue() || "";
+  const vals = sh.getRange(2, 1, lastRow - 1, 1).getValues();
+  const raw = vals.map(r => r[0]).join("");
+  if (!raw) return null;
+  return { updatedAt: String(updatedAt), data: JSON.parse(raw) };
+}
+
+function mergeDriveIntoState(state, folders) {
+  const palette = [
+    { bg: "#C7D2FE", dark: "#312E81" }, { bg: "#BAE6FD", dark: "#0C4A6E" },
+    { bg: "#BEF264", dark: "#365314" }, { bg: "#FDBA74", dark: "#7C2D12" },
+    { bg: "#E9D5FF", dark: "#581C87" }, { bg: "#FECDD3", dark: "#881337" }
+  ];
+  state.subjects = state.subjects || [];
+  Object.keys(folders).sort().forEach((subName, idx) => {
+    let subj = state.subjects.find(s => s.short_dir === subName);
+    if (!subj) {
+      const pal = palette[idx % palette.length];
+      subj = {
+        id: "drv_" + subName,
+        short_dir: subName,
+        code: subName.toUpperCase(),
+        short: subName.toUpperCase().slice(0, 6),
+        name: subName,
+        exam: "",
+        exam_label: "",
+        bg: pal.bg,
+        darkBg: pal.dark,
+        topics: "Auto-imported from Google Drive",
+        guideUrl: "",
+        mindmapUrl: "",
+        readerUrl: "",
+        extraButtons: [],
+        originals: [],
+        images: []
+      };
+      state.subjects.push(subj);
+    }
+    const f = folders[subName];
+    const g = f.pdfs.find(p => p.name.toLowerCase() === "guide.pdf");
+    const m = f.pdfs.find(p => p.name.toLowerCase() === "mindmap.pdf");
+    if (g) subj.guideUrl = g.url;
+    if (m) subj.mindmapUrl = m.url;
+    subj.originals = f.pdfs.filter(p => p.name.toLowerCase() !== "guide.pdf" && p.name.toLowerCase() !== "mindmap.pdf");
+    subj.images = f.images || [];
+  });
+  return state;
+}
+
 function doGet(e) {
   try {
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
-    const sh = getOrCreateSheet(ss, "SiteState");
-    const lastRow = sh.getLastRow();
-    if (lastRow < 2) return jsonOut({ ok: true, empty: true });
-    const updatedAt = sh.getRange(1, 2).getValue() || "";
-    const vals = sh.getRange(2, 1, lastRow - 1, 1).getValues();
-    const raw = vals.map(r => r[0]).join("");
-    if (!raw) return jsonOut({ ok: true, empty: true });
-    return jsonOut({ ok: true, updatedAt: String(updatedAt), data: JSON.parse(raw) });
+    const ss = getSS();
+    let stateObj = readStateFromSheet(ss);
+    if (!stateObj) return jsonOut({ ok: true, empty: true });
+
+    // Optional automatic Drive sync every 5 minutes if enabled in settings
+    const autoSync = stateObj.data && stateObj.data.settings && stateObj.data.settings.autoSyncDrive;
+    const folderId = stateObj.data && stateObj.data.settings && stateObj.data.settings.driveFolderId;
+    if (autoSync && folderId) {
+      const lastSync = Number(getConfig(ss, "lastDriveAutoSync", "0"));
+      const nowMs = Date.now();
+      if (nowMs - lastSync > 5 * 60 * 1000) {
+        setConfig(ss, "lastDriveAutoSync", String(nowMs));
+        const folders = scanDriveIntoMap(folderId);
+        stateObj.data = mergeDriveIntoState(stateObj.data, folders);
+        stateObj.updatedAt = saveStateToSheet(ss, stateObj.data);
+      }
+    }
+    return jsonOut({ ok: true, updatedAt: stateObj.updatedAt, data: stateObj.data });
   } catch (err) {
     return jsonOut({ ok: false, error: err.message });
   }
@@ -80,16 +193,13 @@ function doGet(e) {
 function doPost(e) {
   try {
     const body = JSON.parse(e.postData.contents);
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const ss = getSS();
     const expectedPass = getConfig(ss, "adminPassword", DEFAULT_ADMIN_PASS);
 
     if (!body.password || body.password !== expectedPass) {
       return jsonOut({ ok: false, error: "Invalid admin password" });
     }
-
-    if (body.action === "verify") {
-      return jsonOut({ ok: true, verified: true });
-    }
+    if (body.action === "verify") return jsonOut({ ok: true, verified: true });
 
     if (body.action === "changePassword" && body.newPassword) {
       setConfig(ss, "adminPassword", String(body.newPassword));
@@ -101,21 +211,11 @@ function doPost(e) {
       if (body.data.settings && body.data.settings.driveFolderId) {
         setConfig(ss, "driveFolderId", body.data.settings.driveFolderId);
       }
-      const sh = getOrCreateSheet(ss, "SiteState");
-      const raw = JSON.stringify(body.data);
-      const now = new Date().toISOString();
-      sh.clearContents();
-      sh.getRange(1, 1, 1, 2).setValues([["updatedAt", now]]);
-      const chunks = [];
-      for (let i = 0; i < raw.length; i += CHUNK_SIZE) {
-        chunks.push([raw.slice(i, i + CHUNK_SIZE)]);
-      }
-      if (chunks.length > 0) sh.getRange(2, 1, chunks.length, 1).setValues(chunks);
+      const now = saveStateToSheet(ss, body.data);
       logAudit(ss, "SAVE_STATE", "Panels: " + (body.data.subjects ? body.data.subjects.length : 0));
       return jsonOut({ ok: true, updatedAt: now });
     }
 
-    // Upload PDF or Image straight to Google Drive subject subfolder
     if (body.action === "uploadDrive") {
       const folderId = body.folderId || getConfig(ss, "driveFolderId", "");
       if (!folderId) return jsonOut({ ok: false, error: "Missing Drive Folder ID" });
@@ -133,42 +233,11 @@ function doPost(e) {
       return jsonOut({ ok: true, fileId: fileId, url: viewUrl, size: formatBytes(file.getSize()) });
     }
 
-    // Scan entire Google Drive root folder & return all PDFs/Images grouped by subfolder
     if (body.action === "scanDrive") {
       const folderId = body.folderId || getConfig(ss, "driveFolderId", "");
       if (!folderId) return jsonOut({ ok: false, error: "Missing Drive Folder ID" });
       setConfig(ss, "driveFolderId", folderId);
-      const root = DriveApp.getFolderById(folderId);
-      const result = {};
-      const folders = root.getFolders();
-      while (folders.hasNext()) {
-        const sub = folders.next();
-        const subName = sub.getName();
-        result[subName] = { pdfs: [], images: [] };
-        const files = sub.getFiles();
-        while (files.hasNext()) {
-          const f = files.next();
-          f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-          const id = f.getId();
-          const mime = f.getMimeType() || "";
-          const name = f.getName();
-          if (mime.startsWith("image/")) {
-            result[subName].images.push({
-              name: name,
-              driveId: id,
-              url: "https://drive.google.com/thumbnail?id=" + id + "&sz=w1600"
-            });
-          } else {
-            result[subName].pdfs.push({
-              name: name,
-              driveId: id,
-              url: "https://drive.google.com/file/d/" + id + "/view",
-              size: formatBytes(f.getSize()),
-              type: "pdf"
-            });
-          }
-        }
-      }
+      const result = scanDriveIntoMap(folderId);
       logAudit(ss, "SCAN_DRIVE", Object.keys(result).join(", "));
       return jsonOut({ ok: true, folders: result });
     }

@@ -347,6 +347,7 @@ function renderCards() {
         <button class="zbtn" onclick="openFC(${idx})">🃏 Cards (${fcCount})</button>
         <button class="zbtn" onclick="openQuiz(${idx})">⚡ Quiz (${qCount})</button>
         <button class="zbtn" onclick="openOrig(${idx})">📂 Files (${origs.length}${imgs.length ? ' + ' + imgs.length + '🖼️' : ''})</button>
+        ${(s.extraButtons || []).map(b => `<a class="zbtn" style="${b.bg ? 'background:' + b.bg + ';color:#141414;' : ''}" href="${b.url}" target="_blank" rel="noopener noreferrer">${b.label} ↗</a>`).join('')}
       </div>
     </article>`;
   }).join('') || '<div class="scard" style="background:var(--card)"><b>No matching subject or file found.</b></div>';

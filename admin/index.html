@@ -123,11 +123,18 @@ input[type="color"] { height: 36px; padding: 2px; cursor: pointer; }
 
     <!-- 1. Panels & Files -->
     <div id="t-panels" class="panel active">
-      <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
-          <h3 style="margin:0;">Subject Panels (Add, Duplicate, Edit, Reorder, Delete)</h3>
-          <button class="btn btn-lime" onclick="addPanel()">+ New Panel</button>
+      <div class="card" style="background:#EEF2FF;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+          <h3 style="margin:0;">📁 Drop Folder → Auto-Create Panels &amp; Upload All PDFs/Images to Drive</h3>
+          <button class="btn btn-lime" onclick="addPanel()">+ New Blank Panel</button>
         </div>
+        <div id="folder-drop" class="dropzone" style="background:#fff;" ondragover="event.preventDefault();this.classList.add('drag')" ondragleave="this.classList.remove('drag')" ondrop="handleFolderDrop(event)" onclick="document.getElementById('folder-pick').click()">
+          📂 Drag &amp; Drop a Subject Folder (or entire <code>all study</code> folder) here — or click to pick a folder!
+          <input type="file" id="folder-pick" webkitdirectory directory multiple style="display:none;" onchange="handleFolderPick(this.files)">
+        </div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0;">Subject Panels (Add, Duplicate, Sub-Buttons, Reorder, Delete)</h3>
         <div id="panels-list"></div>
       </div>
     </div>
@@ -225,11 +232,14 @@ input[type="color"] { height: 36px; padding: 2px; cursor: pointer; }
           <div><label>Google Apps Script Web App URL</label><input id="sync-url" type="text" placeholder="https://script.google.com/macros/s/.../exec"></div>
           <div><label>Google Drive Root Folder ID</label><input id="drive-fid" type="text" placeholder="1AbCdEfGhIjKlMnOpQrStUvWxYz"></div>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center;">
           <button class="btn btn-lime" onclick="pushSheet()">⬆ Push All to Sheet</button>
           <button class="btn btn-sky" onclick="pullSheet()">⬇ Pull from Sheet</button>
           <button class="btn btn-tan" onclick="scanDriveFolder()">🔄 Scan Drive Folder (Auto-Import PDFs &amp; Images)</button>
           <button class="btn" onclick="copyCodeGs()">📋 Copy Code.gs</button>
+          <label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer;background:var(--bg);padding:6px 10px;border:1.5px solid #141414;border-radius:8px;">
+            <input type="checkbox" id="s-autosync" onchange="SITE.settings.autoSyncDrive=this.checked;saveAll(true);"> ⚡ Auto-Sync Drive (5 min)
+          </label>
         </div>
       </div>
       <div class="card">
@@ -400,6 +410,7 @@ function initAll() {
   document.getElementById('s-annbg').value = st.announcementBg || '#FEF08A';
   document.getElementById('sync-url').value = st.scriptUrl || '';
   document.getElementById('drive-fid').value = st.driveFolderId || '';
+  document.getElementById('s-autosync').checked = !!st.autoSyncDrive;
 
   const gh = JSON.parse(localStorage.getItem(GH_KEY) || '{}');
   document.getElementById('gh-owner').value = gh.owner || 'gitthub1428';
@@ -478,6 +489,32 @@ function renderPanels() {
       </div>
 
       <details style="margin-top:10px;background:#fff;border:1.5px solid #141414;border-radius:9px;padding:10px;">
+        <summary style="cursor:pointer;font-weight:800;">🔘 Custom Sub-Buttons (${(s.extraButtons||[]).length})</summary>
+        <div style="margin-top:10px;">
+          <div class="g3">
+            <div><label>Button Label</label><input id="bl-${i}" type="text" placeholder="e.g. 📺 YouTube"></div>
+            <div><label>Link URL</label><input id="bu-${i}" type="text" placeholder="https://..."></div>
+            <div><label>Color &amp; Add</label>
+              <div style="display:flex;gap:6px;">
+                <input id="bc-${i}" type="color" value="#FEF08A">
+                <button class="btn btn-lime" onclick="addExtraBtn(${i})">+ Add</button>
+              </div>
+            </div>
+          </div>
+          <div style="margin-top:8px;">
+            ${(s.extraButtons || []).map((b, bi) => `
+              <div class="row-item">
+                <input type="text" style="flex:1;min-width:120px;" value="${esc(b.label)}" onchange="SITE.subjects[${i}].extraButtons[${bi}].label=this.value;saveLocal()">
+                <input type="text" style="flex:2;min-width:160px;" value="${esc(b.url)}" onchange="SITE.subjects[${i}].extraButtons[${bi}].url=this.value;saveLocal()">
+                <input type="color" style="width:48px;" value="${b.bg || '#FEF08A'}" onchange="SITE.subjects[${i}].extraButtons[${bi}].bg=this.value;saveLocal()">
+                <button class="btn btn-rose" onclick="SITE.subjects[${i}].extraButtons.splice(${bi},1);saveLocal();renderPanels()">🗑</button>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      </details>
+
+      <details style="margin-top:8px;background:#fff;border:1.5px solid #141414;border-radius:9px;padding:10px;">
         <summary style="cursor:pointer;font-weight:800;">📂 Manage PDFs (${(s.originals||[]).length}) &amp; Images (${(s.images||[]).length})</summary>
         <div style="margin-top:10px;">
           <div class="g3">
@@ -594,6 +631,10 @@ function uploadSingleFile(i, file) {
           if (isImg) {
             SITE.subjects[i].images = SITE.subjects[i].images || [];
             SITE.subjects[i].images.push({ name: file.name, url: data.url, driveId: data.fileId });
+          } else if (file.name.toLowerCase() === 'guide.pdf') {
+            SITE.subjects[i].guideUrl = data.url;
+          } else if (file.name.toLowerCase() === 'mindmap.pdf') {
+            SITE.subjects[i].mindmapUrl = data.url;
           } else {
             SITE.subjects[i].originals = SITE.subjects[i].originals || [];
             SITE.subjects[i].originals.push({ name: file.name, url: data.url, size: data.size, driveId: data.fileId, type: 'pdf' });
@@ -619,6 +660,88 @@ function uploadSingleFile(i, file) {
   });
 }
 
+function addExtraBtn(i) {
+  const label = document.getElementById(`bl-${i}`).value.trim();
+  const url = document.getElementById(`bu-${i}`).value.trim();
+  const bg = document.getElementById(`bc-${i}`).value;
+  if (!label || !url) { toast('Enter button label and URL!'); return; }
+  SITE.subjects[i].extraButtons = SITE.subjects[i].extraButtons || [];
+  SITE.subjects[i].extraButtons.push({ label, url, bg });
+  saveLocal(); renderPanels(); toast('Sub-button added!');
+}
+
+async function handleFolderDrop(ev) {
+  ev.preventDefault();
+  ev.currentTarget.classList.remove('drag');
+  const items = ev.dataTransfer.items;
+  if (!items || !items.length) return;
+  const collected = [];
+  async function walk(entry, pathPrefix) {
+    if (entry.isFile) {
+      await new Promise(res => entry.file(f => { collected.push({ file: f, rel: pathPrefix + f.name }); res(); }));
+    } else if (entry.isDirectory) {
+      const reader = entry.createReader();
+      const entries = await new Promise(res => reader.readEntries(res));
+      for (const e of entries) await walk(e, pathPrefix + entry.name + '/');
+    }
+  }
+  for (const it of items) {
+    const ent = it.webkitGetAsEntry && it.webkitGetAsEntry();
+    if (ent) await walk(ent, '');
+  }
+  await processFolderFiles(collected);
+}
+
+async function handleFolderPick(fileList) {
+  const collected = Array.from(fileList || []).map(f => ({ file: f, rel: f.webkitRelativePath || f.name }));
+  await processFolderFiles(collected);
+}
+
+async function processFolderFiles(items) {
+  const valid = items.filter(x => /\.(pdf|png|jpg|jpeg|webp|gif)$/i.test(x.file.name));
+  if (!valid.length) { toast('No PDFs or Images found in dropped folder!'); return; }
+  toast(`Found ${valid.length} files! Auto-creating panels & uploading...`);
+
+  const byFolder = {};
+  valid.forEach(({ file, rel }) => {
+    const parts = rel.split('/').filter(Boolean);
+    const folderName = parts.length >= 2 ? parts[parts.length - 2] : 'custom-folder';
+    if (folderName === 'original-material' && parts.length >= 3) {
+      const parent = parts[parts.length - 3];
+      byFolder[parent] = byFolder[parent] || [];
+      byFolder[parent].push(file);
+    } else {
+      byFolder[folderName] = byFolder[folderName] || [];
+      byFolder[folderName].push(file);
+    }
+  });
+
+  for (const folderName of Object.keys(byFolder)) {
+    let idx = SITE.subjects.findIndex(s => s.short_dir === folderName);
+    if (idx === -1) {
+      const pal = COLOR_PRESETS[SITE.subjects.length % COLOR_PRESETS.length];
+      SITE.subjects.push({
+        id: 'fld_' + Date.now() + '_' + SITE.subjects.length,
+        short_dir: folderName,
+        code: folderName.toUpperCase(),
+        short: folderName.toUpperCase().slice(0, 6),
+        name: folderName.replace(/[-_]/g, ' '),
+        exam: '', exam_label: '', bg: pal.bg, darkBg: pal.dark,
+        topics: 'Auto-created from dropped folder',
+        guideUrl: '', mindmapUrl: '', readerUrl: '',
+        extraButtons: [], originals: [], images: []
+      });
+      idx = SITE.subjects.length - 1;
+    }
+    for (const f of byFolder[folderName]) {
+      await uploadSingleFile(idx, f);
+    }
+  }
+  await saveAll(true);
+  renderPanels();
+  toast('✅ Folder imported & synced!');
+}
+
 async function scanDriveFolder() {
   const scriptUrl = document.getElementById('sync-url').value.trim();
   const folderId = document.getElementById('drive-fid').value.trim();
@@ -631,9 +754,19 @@ async function scanDriveFolder() {
     const res = await r.json();
     if (!res.ok) { toast('❌ ' + res.error); return; }
     const folders = res.folders || {};
-    SITE.subjects.forEach(s => {
-      const f = folders[s.short_dir];
-      if (!f) return;
+    Object.keys(folders).sort().forEach(subName => {
+      let s = SITE.subjects.find(x => x.short_dir === subName);
+      if (!s) {
+        const pal = COLOR_PRESETS[SITE.subjects.length % COLOR_PRESETS.length];
+        s = {
+          id: 'drv_' + subName, short_dir: subName, code: subName.toUpperCase(), short: subName.toUpperCase().slice(0, 6),
+          name: subName, exam: '', exam_label: '', bg: pal.bg, darkBg: pal.dark,
+          topics: 'Auto-imported from Google Drive', guideUrl: '', mindmapUrl: '', readerUrl: '',
+          extraButtons: [], originals: [], images: []
+        };
+        SITE.subjects.push(s);
+      }
+      const f = folders[subName];
       const g = f.pdfs.find(p => p.name.toLowerCase() === 'guide.pdf');
       const m = f.pdfs.find(p => p.name.toLowerCase() === 'mindmap.pdf');
       if (g) s.guideUrl = g.url;
@@ -642,7 +775,7 @@ async function scanDriveFolder() {
       s.images = f.images || [];
     });
     saveAll(true); renderPanels();
-    toast('✅ Imported all PDFs & Images from Google Drive!');
+    toast('✅ Imported all folders, PDFs & Images from Google Drive!');
   } catch (e) { toast('❌ Drive scan failed'); }
 }
 
