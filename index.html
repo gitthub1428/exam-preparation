@@ -168,13 +168,13 @@ html[data-theme="dark"] .zbtn-ink { background: #BEF264; color: #141414; border-
     <button class="icon-btn" onclick="document.getElementById('announce-bar').style.display='none'">✕</button>
   </div>
 
-  <header class="topbar">
+  <header id="ui-topbar" class="topbar">
     <div style="display:flex;align-items:center;justify-content:space-between;width:100%;gap:10px;">
       <div class="brand">
         <span class="brand-badge" id="ui-badge"></span>
         <span class="brand-title" id="ui-title"></span>
       </div>
-      <span style="display:inline-flex;align-items:center;gap:5px;font-weight:900;font-size:0.78rem;background:#141414;color:var(--lime);padding:4px 10px;border-radius:8px;border:1.5px solid var(--ink);white-space:nowrap;">
+      <span id="ui-credit-pill" style="display:inline-flex;align-items:center;gap:5px;font-weight:900;font-size:0.78rem;background:#141414;color:var(--lime);padding:4px 10px;border-radius:8px;border:1.5px solid var(--ink);white-space:nowrap;">
         <span id="ui-fbadge"></span>
         <span id="ui-fname"></span>
         <span id="ui-fsub" style="opacity:0.8;font-weight:700;font-size:0.74rem;"></span>
@@ -258,7 +258,20 @@ function applySettings() {
   const badgeVal = st.badge !== undefined ? st.badge : 'BE IT • SEM 3';
   badgeEl.textContent = badgeVal;
   badgeEl.style.display = badgeVal ? '' : 'none';
-  document.getElementById('ui-title').textContent = st.title !== undefined ? st.title : 'Last Night';
+  const titleEl = document.getElementById('ui-title');
+  titleEl.textContent = st.title !== undefined ? st.title : 'Last Night';
+  titleEl.style.color = st.titleColor || '';
+  titleEl.style.fontSize = st.titleSize || '1.05rem';
+  titleEl.style.fontStyle = st.titleStyle === 'italic' ? 'italic' : 'normal';
+  titleEl.style.textTransform = st.titleStyle === 'upper' ? 'uppercase' : 'none';
+  const pillEl = document.getElementById('ui-credit-pill');
+  if (pillEl) {
+    pillEl.style.background = st.pillBg || '#141414';
+    pillEl.style.color = st.pillColor || 'var(--lime)';
+    pillEl.style.display = st.hideCreditPill ? 'none' : 'inline-flex';
+  }
+  const topbarEl = document.getElementById('ui-topbar');
+  if (topbarEl) topbarEl.style.background = (!isDark() && st.topbarBg) ? st.topbarBg : '';
   document.title = st.pageTitle || st.title || 'Last Night';
   const favEmoji = st.faviconEmoji || '⚡';
   const accColor = st.accentColor || '#BEF264';
@@ -290,6 +303,8 @@ function applySettings() {
     grid.style.gridTemplateColumns = '';
   }
   document.getElementById('pin-filter-btn').style.display = st.hidePinFilter ? 'none' : '';
+  document.getElementById('sync-btn').style.display = st.hideSyncBtn ? 'none' : '';
+  document.getElementById('theme-btn').style.display = st.hideThemeBtn ? 'none' : '';
   const shareBtn = document.querySelector('[onclick="shareSite()"]');
   if (shareBtn) shareBtn.style.display = st.hideShare ? 'none' : '';
 

@@ -216,10 +216,19 @@ input[type="color"] { height: 36px; padding: 2px; cursor: pointer; }
           <div><label>Card Border Width</label><select id="s-bw"><option value="2px">Medium (2px)</option><option value="1px">Thin (1px)</option><option value="3px">Thick (3px)</option></select></div>
           <div><label>Card Shadow Style</label><select id="s-shadow"><option value="brutal">Neo-Brutal Hard</option><option value="soft">Soft Blur</option><option value="flat">Flat (None)</option></select></div>
           <div><label>Font Size Scale</label><select id="s-fscale"><option value="normal">Normal</option><option value="compact">Compact</option><option value="large">Large</option></select></div>
+          <div><label>Title Size</label><select id="s-tsize"><option value="1.05rem">Default</option><option value="1.25rem">Medium</option><option value="1.5rem">Large</option></select></div>
+          <div><label>Title Style</label><select id="s-tstyle"><option value="normal">Normal Bold</option><option value="italic">Italic</option><option value="upper">UPPERCASE</option></select></div>
+          <div><label>Title Color (blank=auto)</label><input id="s-tcolor" type="text" placeholder="e.g. #141414 or #BEF264"></div>
+          <div><label>Credit Pill Bg</label><input id="s-pillbg" type="color" value="#141414"></div>
+          <div><label>Credit Pill Text</label><input id="s-pillcol" type="color" value="#BEF264"></div>
+          <div><label>Topbar Bg (blank=auto)</label><input id="s-topbg" type="text" placeholder="e.g. #FFFFFF"></div>
         </div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;">
           <label style="display:inline-flex;align-items:center;gap:5px;margin:0;"><input type="checkbox" id="s-hidepin"> Hide Pin Filter ⭐</label>
+          <label style="display:inline-flex;align-items:center;gap:5px;margin:0;"><input type="checkbox" id="s-hidesync"> Hide Sync 🔄</label>
           <label style="display:inline-flex;align-items:center;gap:5px;margin:0;"><input type="checkbox" id="s-hideshare"> Hide Share 📤</label>
+          <label style="display:inline-flex;align-items:center;gap:5px;margin:0;"><input type="checkbox" id="s-hidetheme"> Hide Theme 🌙</label>
+          <label style="display:inline-flex;align-items:center;gap:5px;margin:0;"><input type="checkbox" id="s-hidepill"> Hide Credit Pill</label>
         </div>
         <button class="btn btn-lime" style="margin-top:10px;" onclick="applySiteForm()">💾 Apply &amp; Save All</button>
       </div>
@@ -502,8 +511,17 @@ function initAll() {
   document.getElementById('s-bw').value = st.cardBorderWidth || '2px';
   document.getElementById('s-shadow').value = st.cardShadow || 'brutal';
   document.getElementById('s-fscale').value = st.fontScale || 'normal';
+  document.getElementById('s-tsize').value = st.titleSize || '1.05rem';
+  document.getElementById('s-tstyle').value = st.titleStyle || 'normal';
+  document.getElementById('s-tcolor').value = st.titleColor || '';
+  document.getElementById('s-pillbg').value = st.pillBg || '#141414';
+  document.getElementById('s-pillcol').value = st.pillColor || '#BEF264';
+  document.getElementById('s-topbg').value = st.topbarBg || '';
   document.getElementById('s-hidepin').checked = !!st.hidePinFilter;
+  document.getElementById('s-hidesync').checked = !!st.hideSyncBtn;
   document.getElementById('s-hideshare').checked = !!st.hideShare;
+  document.getElementById('s-hidetheme').checked = !!st.hideThemeBtn;
+  document.getElementById('s-hidepill').checked = !!st.hideCreditPill;
 
   const gh = JSON.parse(localStorage.getItem(GH_KEY) || '{}');
   document.getElementById('gh-owner').value = gh.owner || 'gitthub1428';
@@ -566,8 +584,17 @@ async function applySiteForm() {
   SITE.settings.cardBorderWidth = document.getElementById('s-bw').value;
   SITE.settings.cardShadow = document.getElementById('s-shadow').value;
   SITE.settings.fontScale = document.getElementById('s-fscale').value;
+  SITE.settings.titleSize = document.getElementById('s-tsize').value;
+  SITE.settings.titleStyle = document.getElementById('s-tstyle').value;
+  SITE.settings.titleColor = document.getElementById('s-tcolor').value.trim();
+  SITE.settings.pillBg = document.getElementById('s-pillbg').value;
+  SITE.settings.pillColor = document.getElementById('s-pillcol').value;
+  SITE.settings.topbarBg = document.getElementById('s-topbg').value.trim();
   SITE.settings.hidePinFilter = document.getElementById('s-hidepin').checked;
+  SITE.settings.hideSyncBtn = document.getElementById('s-hidesync').checked;
   SITE.settings.hideShare = document.getElementById('s-hideshare').checked;
+  SITE.settings.hideThemeBtn = document.getElementById('s-hidetheme').checked;
+  SITE.settings.hideCreditPill = document.getElementById('s-hidepill').checked;
   const np = document.getElementById('s-newpass').value.trim();
   if (np) {
     const oldPass = ADMIN_PASS;
