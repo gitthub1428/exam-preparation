@@ -257,8 +257,10 @@ function showToast(msg) {
   setTimeout(() => { el.remove(); }, 2800);
 }
 function safeUrl(u) {
-  const s = String(u || '').trim();
+  let s = String(u || '').trim();
   if (!s) return '';
+  const dm = s.match(/drive\.google\.com\/file\/d\/([^/]+)/i);
+  if (dm) return 'https://drive.google.com/file/d/' + dm[1] + '/preview';
   if (/^(https?:|mailto:|tel:|data:|#|\/|\.\.?\/|[a-z0-9_-]+\/)/i.test(s)) return s;
   return 'https://' + s;
 }
@@ -596,6 +598,11 @@ function syncFromSheet(manual) {
     if (res && res.ok && !res.empty && res.data) {
       if (manual || res.updatedAt !== SITE.updatedAt) {
         res.data.updatedAt = res.updatedAt;
+        const defSubs = (window.DEFAULT_SITE_DATA && window.DEFAULT_SITE_DATA.subjects) || [];
+        (res.data.subjects || []).forEach(s => {
+          const def = defSubs.find(x => x.short_dir === s.short_dir || x.code === s.code);
+          if (def && !s.readerUrl && def.readerUrl) s.readerUrl = def.readerUrl;
+        });
         SITE = res.data;
         localStorage.setItem(STATE_KEY, JSON.stringify(SITE));
         renderCards();

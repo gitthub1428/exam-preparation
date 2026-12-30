@@ -63,6 +63,35 @@ function formatBytes(bytes) {
   return Math.round(bytes / 1024) + " KB";
 }
 
+function collectDriveFolder(folder, bucket) {
+  const files = folder.getFiles();
+  while (files.hasNext()) {
+    const f = files.next();
+    f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    const id = f.getId();
+    const mime = f.getMimeType() || "";
+    const name = f.getName();
+    if (/\.html?$/i.test(name) || mime === "text/html") continue;
+    if (mime.startsWith("image/")) {
+      bucket.images.push({
+        name: name,
+        driveId: id,
+        url: "https://drive.google.com/thumbnail?id=" + id + "&sz=w1600"
+      });
+    } else {
+      bucket.pdfs.push({
+        name: name,
+        driveId: id,
+        url: "https://drive.google.com/file/d/" + id + "/preview",
+        size: formatBytes(f.getSize()),
+        type: "pdf"
+      });
+    }
+  }
+  const subs = folder.getFolders();
+  while (subs.hasNext()) collectDriveFolder(subs.next(), bucket);
+}
+
 function scanDriveIntoMap(folderId) {
   const root = DriveApp.getFolderById(folderId);
   const result = {};
@@ -71,29 +100,7 @@ function scanDriveIntoMap(folderId) {
     const sub = folders.next();
     const subName = sub.getName();
     result[subName] = { pdfs: [], images: [] };
-    const files = sub.getFiles();
-    while (files.hasNext()) {
-      const f = files.next();
-      f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-      const id = f.getId();
-      const mime = f.getMimeType() || "";
-      const name = f.getName();
-      if (mime.startsWith("image/")) {
-        result[subName].images.push({
-          name: name,
-          driveId: id,
-          url: "https://drive.google.com/thumbnail?id=" + id + "&sz=w1600"
-        });
-      } else {
-        result[subName].pdfs.push({
-          name: name,
-          driveId: id,
-          url: "https://drive.google.com/file/d/" + id + "/view",
-          size: formatBytes(f.getSize()),
-          type: "pdf"
-        });
-      }
-    }
+    collectDriveFolder(sub, result[subName]);
   }
   return result;
 }
@@ -228,7 +235,7 @@ function doPost(e) {
       const fileId = file.getId();
       const viewUrl = (body.mimeType || "").startsWith("image/")
         ? "https://drive.google.com/thumbnail?id=" + fileId + "&sz=w1600"
-        : "https://drive.google.com/file/d/" + fileId + "/view";
+        : "https://drive.google.com/file/d/" + fileId + "/preview";
       logAudit(ss, "DRIVE_UPLOAD", body.subfolder + "/" + body.fileName);
       return jsonOut({ ok: true, fileId: fileId, url: viewUrl, size: formatBytes(file.getSize()) });
     }

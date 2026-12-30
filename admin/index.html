@@ -111,7 +111,7 @@ input[type="color"] { height: 36px; padding: 2px; cursor: pointer; }
     <header class="nav">
       <div style="display:flex;align-items:center;gap:10px;">
         <span style="background:var(--ink);color:var(--lime);padding:4px 10px;border-radius:7px;font-weight:900;font-size:0.8rem;">ADMIN</span>
-        <strong>Study Zine CMS</strong>
+        <strong id="admin-nav-title">Last Night CMS</strong>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <button id="undo-btn" class="btn" onclick="undoLast()" disabled title="Undo last delete">↩ Undo</button>
@@ -455,12 +455,13 @@ function enterApp(pass) {
   document.getElementById('gate').style.display = 'none';
   document.getElementById('app').style.display = 'block';
   initAll();
+  pullSheet(true);
 }
 function logout() { sessionStorage.removeItem('sz_unlocked'); location.reload(); }
 if (ADMIN_PASS && sessionStorage.getItem('sz_unlocked') === ADMIN_PASS) {
   document.getElementById('gate').style.display = 'none';
   document.getElementById('app').style.display = 'block';
-  setTimeout(initAll, 0);
+  setTimeout(() => { initAll(); pullSheet(true); }, 0);
 }
 
 function tab(id, btn) {
@@ -521,22 +522,30 @@ async function pushSheet() {
   } catch (e) { toast('❌ Network error pushing to Sheet'); }
 }
 
-async function pullSheet() {
-  const url = document.getElementById('sync-url').value.trim();
-  if (!url) { toast('Enter Apps Script URL first!'); return; }
+async function pullSheet(silent) {
+  const el = document.getElementById('sync-url');
+  const url = (el && el.value.trim()) || (SITE.settings && SITE.settings.scriptUrl) || '';
+  if (!url) { if (!silent) toast('Enter Apps Script URL first!'); return; }
   try {
     const r = await fetch(url);
     const res = await r.json();
     if (res.ok && res.data) {
-      SITE = res.data; SITE.updatedAt = res.updatedAt;
-      localStorage.setItem(STATE_KEY, JSON.stringify(SITE));
-      initAll(); toast('⬇ Pulled latest from Google Sheet!');
-    } else toast('Sheet is empty or error.');
-  } catch (e) { toast('❌ Failed to pull from Sheet'); }
+      if (!silent || res.updatedAt !== SITE.updatedAt) {
+        SITE = res.data; SITE.updatedAt = res.updatedAt;
+        localStorage.setItem(STATE_KEY, JSON.stringify(SITE));
+        initAll();
+        if (!silent) toast('⬇ Pulled latest from Google Sheet!');
+      }
+    } else if (!silent) toast('Sheet is empty or error.');
+  } catch (e) { if (!silent) toast('❌ Failed to pull from Sheet'); }
 }
 
 function initAll() {
   const st = SITE.settings || {};
+  const navTitle = (st.title || 'Last Night') + ' CMS';
+  document.title = 'Admin • ' + (st.title || 'Last Night');
+  const nt = document.getElementById('admin-nav-title');
+  if (nt) nt.textContent = navTitle;
   document.getElementById('s-badge').value = st.badge || '';
   document.getElementById('s-title').value = st.title || '';
   document.getElementById('s-search').value = st.searchPlaceholder || '';
@@ -601,6 +610,9 @@ function renderStats() {
 async function applySiteForm() {
   SITE.settings.badge = document.getElementById('s-badge').value;
   SITE.settings.title = document.getElementById('s-title').value;
+  document.title = 'Admin • ' + (SITE.settings.title || 'Last Night');
+  const nt = document.getElementById('admin-nav-title');
+  if (nt) nt.textContent = (SITE.settings.title || 'Last Night') + ' CMS';
   SITE.settings.pageTitle = document.getElementById('s-pagetitle').value;
   SITE.settings.faviconEmoji = document.getElementById('s-fav').value;
   SITE.settings.searchPlaceholder = document.getElementById('s-search').value;
@@ -1192,12 +1204,17 @@ async function scanDriveFolder() {
         SITE.subjects.push(s);
       }
       const f = folders[subName];
-      const g = f.pdfs.find(p => p.name.toLowerCase() === 'guide.pdf');
-      const m = f.pdfs.find(p => p.name.toLowerCase() === 'mindmap.pdf');
+      const pdfs = (f.pdfs || []).filter(p => !/\.html?$/i.test(p.name)).map(p => ({
+        ...p, url: p.url.replace(/\/view(\?.*)?$/, '/preview')
+      }));
+      const g = pdfs.find(p => p.name.toLowerCase() === 'guide.pdf');
+      const m = pdfs.find(p => p.name.toLowerCase() === 'mindmap.pdf');
       if (g) s.guideUrl = g.url;
       if (m) s.mindmapUrl = m.url;
-      s.originals = f.pdfs.filter(p => p.name.toLowerCase() !== 'guide.pdf' && p.name.toLowerCase() !== 'mindmap.pdf');
-      s.images = f.images || [];
+      if (!s.readerUrl && /^0[1-6]-/.test(subName)) s.readerUrl = subName + '/reader.html';
+      const origPdfs = pdfs.filter(p => p.name.toLowerCase() !== 'guide.pdf' && p.name.toLowerCase() !== 'mindmap.pdf');
+      if (origPdfs.length) s.originals = origPdfs;
+      if ((f.images || []).length) s.images = f.images;
     });
     saveAll(true); renderPanels();
     toast('✅ Imported all folders, PDFs & Images from Google Drive!');
