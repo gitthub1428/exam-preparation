@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PDF Viewer • Last Night</title>
+<style>
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; font-family: 'Space Grotesk', 'Segoe UI', system-ui, sans-serif; background: #0B0F19; color: #F8FAFC; }
+.bar {
+  height: 50px; background: #141414; border-bottom: 2px solid #BEF264;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 12px;
+}
+.title { font-weight: 800; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
+.btn {
+  display: inline-flex; align-items: center; gap: 4px; padding: 6px 11px;
+  border-radius: 7px; border: 1.5px solid #BEF264; background: #1E293B; color: #F8FAFC;
+  font-weight: 800; font-size: 0.78rem; text-decoration: none; cursor: pointer; white-space: nowrap;
+}
+.btn-lime { background: #BEF264; color: #141414; }
+iframe { width: 100%; height: calc(100% - 50px); border: 0; background: #fff; display: block; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <button class="btn" onclick="if(history.length>1)history.back();else location.href='./';">← Back</button>
+  <div id="v-title" class="title">Loading PDF...</div>
+  <a id="v-dl" class="btn btn-lime" href="#" target="_blank" rel="noopener noreferrer">⬇ Download</a>
+</div>
+<iframe id="v-frame" allow="autoplay" allowfullscreen></iframe>
+<script>
+const q = new URLSearchParams(location.search);
+const id = q.get('id') || '';
+const title = q.get('title') || 'Study PDF';
+document.title = title + ' • Viewer';
+document.getElementById('v-title').textContent = title;
+if (id) {
+  document.getElementById('v-frame').src = 'https://drive.google.com/file/d/' + encodeURIComponent(id) + '/preview';
+  document.getElementById('v-dl').href = 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(id);
+} else {
+  document.getElementById('v-title').textContent = 'Invalid PDF link';
+}
+</script>
+</body>
+</html>
