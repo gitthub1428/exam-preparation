@@ -3,6 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#BEF264">
+<link rel="manifest" href="manifest.json">
+<link id="dyn-fav" rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='52' font-size='52'%3E%E2%9A%A1%3C/text%3E%3C/svg%3E">
 <title>BE IT SEM-3 • Study Zine</title>
 <script src="data.js"></script>
 <script>
@@ -160,6 +163,17 @@ html[data-theme="dark"] .zbtn-ink { background: #BEF264; color: #141414; border-
   border-radius: 12px; padding: 10px 18px; display: inline-flex; align-items: center;
   gap: 10px; font-weight: 900; font-size: 0.88rem; letter-spacing: 0.3px; flex-wrap: wrap; justify-content: center;
 }
+.subj-grid.compact { grid-template-columns: minmax(0, 1fr) !important; gap: 10px; }
+.subj-grid.compact .scard { padding: 12px 14px; }
+.subj-grid.compact .scard-topics { margin-bottom: 8px; }
+.sync-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #22c55e; margin-right: 4px; }
+.sync-dot.syncing { background: #f59e0b; animation: pulse 1s infinite; }
+.sync-dot.err { background: #ef4444; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.35} }
+.toast-wrap { position: fixed; bottom: 16px; right: 16px; z-index: 2000; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+.toast-item { background: #141414; color: #BEF264; padding: 9px 14px; border-radius: 9px; font-weight: 800; font-size: 0.84rem; border: 2px solid #BEF264; box-shadow: 3px 3px 0 #000; }
+.lb-img { max-width: 100%; max-height: 62vh; border-radius: 10px; border: 2px solid var(--ink); transition: transform 0.2s ease; cursor: zoom-in; }
+.lb-img.zoomed { transform: scale(1.65); cursor: zoom-out; }
 @media (max-width: 780px) {
   .subj-grid { grid-template-columns: minmax(0, 1fr); }
   .btn-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -182,8 +196,10 @@ html[data-theme="dark"] .zbtn-ink { background: #BEF264; color: #141414; border-
     <div class="top-right">
       <input id="global-search" class="search-box" type="text" oninput="renderCards()">
       <button id="pin-filter-btn" class="zbtn" onclick="togglePinFilter()" title="Show Pinned Only">⭐</button>
+      <button id="view-btn" class="zbtn" onclick="toggleViewMode()" title="Grid / Compact View">☰</button>
+      <button id="sync-btn" class="zbtn" onclick="forceRefreshSheet()" title="Sync Status / Force Refresh"><span id="sync-dot" class="sync-dot"></span>🔄</button>
       <button class="zbtn" onclick="shareSite()" title="Share with friends">📤 Share</button>
-      <button id="theme-btn" class="zbtn" onclick="toggleTheme()" title="Light / Dark Mode">🌙</button>
+      <button id="theme-btn" class="zbtn" onclick="toggleTheme()" title="Light / Dark Mode (T)">🌙</button>
     </div>
   </header>
 
@@ -195,10 +211,11 @@ html[data-theme="dark"] .zbtn-ink { background: #BEF264; color: #141414; border-
       <span id="ui-fname"></span>
       <span id="ui-fsub" style="color:var(--muted);font-weight:700;font-size:0.8rem;"></span>
       <span id="ui-done-cnt" style="background:var(--sky);color:#141414;padding:2px 8px;border-radius:999px;font-size:0.75rem;border:1.5px solid #141414;">0/6 Done</span>
-      <a href="admin/" style="color:var(--muted);text-decoration:none;font-size:0.85rem;margin-left:2px;" title="Admin Panel">🔐</a>
+      <a id="ui-admin-link" href="admin/" style="color:var(--muted);text-decoration:none;font-size:0.85rem;margin-left:2px;" title="Admin Panel">🔐</a>
     </div>
   </footer>
 </div>
+<div id="toast-wrap" class="toast-wrap"></div>
 
 <div class="modal-bg" id="modal" onclick="if(event.target===this)closeModal()">
   <div class="modal-box">
@@ -228,6 +245,34 @@ function loadInstantState() {
 
 let SITE = loadInstantState();
 let pinFilterOnly = false;
+let compactView = localStorage.getItem('study_zine_view') === 'compact';
+let activeLightbox = null;
+
+function showToast(msg) {
+  const wrap = document.getElementById('toast-wrap');
+  const el = document.createElement('div');
+  el.className = 'toast-item';
+  el.textContent = msg;
+  wrap.appendChild(el);
+  setTimeout(() => { el.remove(); }, 2800);
+}
+function safeUrl(u) {
+  const s = String(u || '').trim();
+  if (!s) return '';
+  if (/^(https?:|mailto:|tel:|data:|#|\/|\.\.?\/|[a-z0-9_-]+\/)/i.test(s)) return s;
+  return 'https://' + s;
+}
+function toggleViewMode() {
+  compactView = !compactView;
+  localStorage.setItem('study_zine_view', compactView ? 'compact' : 'grid');
+  document.getElementById('subj-grid').classList.toggle('compact', compactView);
+  document.getElementById('view-btn').textContent = compactView ? '⊞' : '☰';
+  renderCards();
+}
+if (compactView) {
+  document.getElementById('subj-grid').classList.add('compact');
+  document.getElementById('view-btn').textContent = '⊞';
+}
 
 function isDark() { return document.documentElement.getAttribute('data-theme') === 'dark'; }
 function updateThemeBtn() { document.getElementById('theme-btn').textContent = isDark() ? '☀️ Light' : '🌙 Dark'; }
@@ -244,6 +289,10 @@ function applySettings() {
   const st = SITE.settings || {};
   document.getElementById('ui-badge').textContent = st.badge || 'BE IT • SEM 3';
   document.getElementById('ui-title').textContent = st.title || 'Study Zine';
+  if (st.pageTitle) document.title = st.pageTitle;
+  if (st.faviconEmoji) {
+    document.getElementById('dyn-fav').href = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='52' font-size='52'%3E" + encodeURIComponent(st.faviconEmoji) + "%3C/text%3E%3C/svg%3E";
+  }
   document.getElementById('global-search').placeholder = st.searchPlaceholder || '🔍 Search subject or PDF...';
   document.getElementById('ui-fbadge').textContent = st.footerBadge || '⚡ MADE BY';
   document.getElementById('ui-fname').textContent = st.footerName || 'VEDANT';
@@ -252,8 +301,15 @@ function applySettings() {
   if (st.lightBg) document.documentElement.style.setProperty('--bg', isDark() ? (st.darkBg || '#0B0F19') : st.lightBg);
   if (st.darkBg && isDark()) document.documentElement.style.setProperty('--bg', st.darkBg);
   if (st.accentColor) document.documentElement.style.setProperty('--lime', st.accentColor);
+  const bw = st.cardBorderWidth || '2px';
+  document.documentElement.style.setProperty('--border', `${bw} solid ${isDark() ? '#E2E8F0' : '#141414'}`);
+  if (st.cardShadow === 'soft') document.documentElement.style.setProperty('--sh', '0 8px 24px rgba(0,0,0,0.14)');
+  else if (st.cardShadow === 'flat') document.documentElement.style.setProperty('--sh', 'none');
+  else document.documentElement.style.setProperty('--sh', isDark() ? '4px 4px 0 #000000' : '4px 4px 0 #141414');
+  document.documentElement.style.fontSize = st.fontScale === 'compact' ? '14px' : (st.fontScale === 'large' ? '17.5px' : '16px');
+
   const grid = document.getElementById('subj-grid');
-  if (window.innerWidth > 780) {
+  if (!compactView && window.innerWidth > 780) {
     const cols = Number(st.gridCols || 2);
     grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
   } else {
@@ -264,12 +320,15 @@ function applySettings() {
   const shareBtn = document.querySelector('[onclick="shareSite()"]');
   if (shareBtn) shareBtn.style.display = st.hideShare ? 'none' : '';
   document.getElementById('ui-done-cnt').style.display = st.hideDoneCount ? 'none' : '';
+  document.getElementById('ui-admin-link').style.display = st.hideAdminLink ? 'none' : '';
 
   const bar = document.getElementById('announce-bar');
   if (st.announcementOn && st.announcementText) {
     bar.style.display = 'flex';
     bar.style.background = st.announcementBg || '#FEF08A';
-    document.getElementById('announce-txt').textContent = st.announcementText;
+    const annEl = document.getElementById('announce-txt');
+    if (st.announcementLink) annEl.innerHTML = `<a href="${safeUrl(st.announcementLink)}" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline;">${st.announcementText} ↗</a>`;
+    else annEl.textContent = st.announcementText;
   } else {
     bar.style.display = 'none';
   }
@@ -364,13 +423,13 @@ function renderCards() {
         <p class="scard-topics">${s.topics || ''}</p>
       </div>
       <div class="btn-grid">
-        ${(s.guideUrl && bOn('guide')) ? `<a class="zbtn zbtn-ink" ${bSty('guide')} href="${s.guideUrl}" target="_blank" rel="noopener noreferrer">${bLbl('guide', '📖 Guide')} ↗</a>` : ''}
-        ${(s.mindmapUrl && bOn('mindmap')) ? `<a class="zbtn" ${bSty('mindmap')} href="${s.mindmapUrl}" target="_blank" rel="noopener noreferrer">${bLbl('mindmap', '🧠 MindMap')} ↗</a>` : ''}
-        ${(s.readerUrl && bOn('reader')) ? `<a class="zbtn" ${bSty('reader')} href="${s.readerUrl}" target="_blank" rel="noopener noreferrer">${bLbl('reader', '🎧 Audio')} ↗</a>` : ''}
+        ${(s.guideUrl && bOn('guide')) ? `<a class="zbtn zbtn-ink" ${bSty('guide')} href="${safeUrl(s.guideUrl)}" target="_blank" rel="noopener noreferrer">${bLbl('guide', '📖 Guide')} ↗</a>` : ''}
+        ${(s.mindmapUrl && bOn('mindmap')) ? `<a class="zbtn" ${bSty('mindmap')} href="${safeUrl(s.mindmapUrl)}" target="_blank" rel="noopener noreferrer">${bLbl('mindmap', '🧠 MindMap')} ↗</a>` : ''}
+        ${(s.readerUrl && bOn('reader')) ? `<a class="zbtn" ${bSty('reader')} href="${safeUrl(s.readerUrl)}" target="_blank" rel="noopener noreferrer">${bLbl('reader', '🎧 Audio')} ↗</a>` : ''}
         ${bOn('cards') ? `<button class="zbtn" ${bSty('cards')} onclick="openFC(${idx})">${bLbl('cards', '🃏 Cards')} (${fcCount})</button>` : ''}
         ${bOn('quiz') ? `<button class="zbtn" ${bSty('quiz')} onclick="openQuiz(${idx})">${bLbl('quiz', '⚡ Quiz')} (${qCount})</button>` : ''}
         ${bOn('files') ? `<button class="zbtn" ${bSty('files')} onclick="openOrig(${idx})">${bLbl('files', '📂 Files')} (${origs.length}${imgs.length ? ' + ' + imgs.length + '🖼️' : ''})</button>` : ''}
-        ${(s.extraButtons || []).filter(b => !b.hidden).map(b => `<a class="zbtn" style="${b.bg ? 'background:' + b.bg + ';' : ''}${b.color ? 'color:' + b.color + ';' : 'color:#141414;'}" href="${b.url}" target="_blank" rel="noopener noreferrer">${b.label} ↗</a>`).join('')}
+        ${(s.extraButtons || []).filter(b => !b.hidden).map(b => `<a class="zbtn" style="${b.bg ? 'background:' + b.bg + ';' : ''}${b.color ? 'color:' + b.color + ';' : 'color:#141414;'}" href="${safeUrl(b.url)}" target="_blank" rel="noopener noreferrer">${b.label} ↗</a>`).join('')}
       </div>
     </article>`;
   }).join('') || '<div class="scard" style="background:var(--card)"><b>No matching subject or file found.</b></div>';
@@ -385,6 +444,7 @@ function openModal(title, bg, darkBg, html) {
 }
 function closeModal() {
   document.getElementById('modal').classList.remove('open');
+  activeLightbox = null;
   if ('speechSynthesis' in window) window.speechSynthesis.cancel();
 }
 
@@ -411,16 +471,24 @@ function openOrig(idx) {
 
 function viewImg(si, ii) {
   const s = SITE.subjects[si];
-  const im = s.images[ii];
+  const imgs = s.images || [];
+  if (!imgs.length) return;
+  const idx = ((ii % imgs.length) + imgs.length) % imgs.length;
+  activeLightbox = { si, ii: idx };
+  const im = imgs[idx];
   const html = `
     <div style="text-align:center;">
-      <img src="${im.url}" alt="${im.name}" style="max-width:100%;max-height:60vh;border-radius:10px;border:2px solid var(--ink);">
+      <div style="overflow:auto;max-height:66vh;">
+        <img id="lb-img" class="lb-img" src="${safeUrl(im.url)}" alt="${im.name}" onclick="this.classList.toggle('zoomed')">
+      </div>
       <div style="margin-top:12px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
-        <button class="zbtn" onclick="openOrig(${si})">← Back to Files</button>
-        <a class="zbtn zbtn-ink" href="${im.url}" target="_blank" rel="noopener noreferrer">Open Full Image ↗</a>
+        <button class="zbtn" onclick="openOrig(${si})">← Files</button>
+        ${imgs.length > 1 ? `<button class="zbtn" onclick="viewImg(${si},${idx - 1})">◀ Prev</button><button class="zbtn" onclick="viewImg(${si},${idx + 1})">Next ▶</button>` : ''}
+        <button class="zbtn" onclick="document.getElementById('lb-img').classList.toggle('zoomed')">🔍 Zoom</button>
+        <a class="zbtn zbtn-ink" href="${safeUrl(im.url)}" target="_blank" rel="noopener noreferrer">Open Full ↗</a>
       </div>
     </div>`;
-  openModal(`🖼️ ${im.name}`, s.bg, s.darkBg, html);
+  openModal(`🖼️ ${im.name} (${idx + 1}/${imgs.length})`, s.bg, s.darkBg, html);
 }
 
 let fcDeck = [], fcIdx = 0, fcFlipped = false;
@@ -496,31 +564,57 @@ function pickQM(i, btn) {
   document.getElementById('qm-exp').innerHTML = `<div style="margin-top:10px;padding:10px;border:2px solid var(--ink);border-radius:8px;background:var(--sky);color:#141414;font-size:0.86rem;font-weight:600;"><b>Explanation:</b> ${q.exp}</div><button class="zbtn zbtn-ink" style="margin-top:10px;" onclick="qIdx++;renderQuiz();">Next →</button>`;
 }
 
-// Keyboard shortcuts: '/' focuses search, 'Esc' closes modal
+// Keyboard shortcuts: '/' search, 'Esc' close, 'T' theme, 'Space' flip card, '1-4' MCQ, arrows lightbox
 document.addEventListener('keydown', e => {
-  if (e.key === '/' && !['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) {
-    e.preventDefault();
-    document.getElementById('global-search').focus();
-  } else if (e.key === 'Escape') {
-    closeModal();
+  const tag = document.activeElement.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA') {
+    if (e.key === 'Escape') { document.activeElement.blur(); closeModal(); }
+    return;
+  }
+  const modalOpen = document.getElementById('modal').classList.contains('open');
+  if (e.key === '/') { e.preventDefault(); document.getElementById('global-search').focus(); }
+  else if (e.key === 'Escape') closeModal();
+  else if (e.key.toLowerCase() === 't' && !modalOpen) toggleTheme();
+  else if (e.key === ' ' && modalOpen && document.getElementById('fc-modal-area')) {
+    e.preventDefault(); fcFlipped = !fcFlipped; renderFC();
+  } else if (['1','2','3','4'].includes(e.key) && modalOpen && document.getElementById('qm-opts')) {
+    const btn = document.querySelectorAll('#qm-opts .opt')[Number(e.key) - 1];
+    if (btn) btn.click();
+  } else if (modalOpen && activeLightbox) {
+    if (e.key === 'ArrowLeft') viewImg(activeLightbox.si, activeLightbox.ii - 1);
+    else if (e.key === 'ArrowRight') viewImg(activeLightbox.si, activeLightbox.ii + 1);
   }
 });
 
-// Non-blocking background sync with Google Sheet (0 ms render impact)
-(function syncFromSheet() {
+function syncFromSheet(manual) {
   const url = (SITE.settings && SITE.settings.scriptUrl) || '';
-  if (!url) return;
+  const dot = document.getElementById('sync-dot');
+  if (!url) { if (manual) showToast('No Google Sheet URL configured'); return; }
+  if (dot) dot.className = 'sync-dot syncing';
   fetch(url).then(r => r.json()).then(res => {
+    if (dot) dot.className = 'sync-dot';
     if (res && res.ok && !res.empty && res.data) {
-      if (res.updatedAt !== SITE.updatedAt) {
+      if (manual || res.updatedAt !== SITE.updatedAt) {
         res.data.updatedAt = res.updatedAt;
         SITE = res.data;
         localStorage.setItem(STATE_KEY, JSON.stringify(SITE));
         renderCards();
+        if (manual) showToast('✅ Synced latest from Google Sheet!');
+      } else if (manual) {
+        showToast('Already up to date!');
       }
     }
-  }).catch(() => {});
-})();
+  }).catch(() => {
+    if (dot) dot.className = 'sync-dot err';
+    if (manual) showToast('❌ Offline or Sheet unreachable');
+  });
+}
+function forceRefreshSheet() { syncFromSheet(true); }
+syncFromSheet(false);
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
 </script>
 </body>
 </html>

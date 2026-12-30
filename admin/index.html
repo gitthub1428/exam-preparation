@@ -77,10 +77,15 @@ input[type="color"] { height: 36px; padding: 2px; cursor: pointer; }
 }
 .toast {
   position: fixed; bottom: 18px; right: 18px; z-index: 9999;
-  background: var(--ink); color: var(--lime); padding: 10px 16px;
-  border-radius: 10px; font-weight: 800; font-size: 0.86rem; display: none;
-  box-shadow: 4px 4px 0 rgba(0,0,0,0.3);
+  display: flex; flex-direction: column; gap: 6px; pointer-events: none;
 }
+.toast-item {
+  background: var(--ink); color: var(--lime); padding: 10px 16px;
+  border-radius: 10px; font-weight: 800; font-size: 0.86rem;
+  border: 2px solid var(--lime); box-shadow: 4px 4px 0 rgba(0,0,0,0.3);
+}
+.stats-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.stat-pill { background: var(--card); border: 1.5px solid var(--ink); border-radius: 9px; padding: 5px 10px; font-size: 0.78rem; font-weight: 800; box-shadow: 2px 2px 0 var(--ink); }
 @media (max-width: 760px) { .g2, .g3 { grid-template-columns: 1fr; } }
 </style>
 </head>
@@ -89,11 +94,16 @@ input[type="color"] { height: 36px; padding: 2px; cursor: pointer; }
   <div id="gate" class="card" style="max-width:420px;margin:70px auto;text-align:center;">
     <span style="background:var(--ink);color:var(--lime);padding:4px 10px;border-radius:7px;font-weight:900;font-size:0.8rem;">🔐 ADMIN ACCESS</span>
     <h2 style="margin:10px 0 14px;">Study Zine Control Center</h2>
-    <input id="pass-in" type="password" placeholder="Enter admin password..." onkeydown="if(event.key==='Enter')unlock()">
-    <div style="display:flex;gap:8px;justify-content:center;margin-top:12px;">
-      <button class="btn btn-lime" onclick="unlock()">🔓 Unlock Admin</button>
-      <a class="btn" href="../">← Back Home</a>
-    </div>
+    <form onsubmit="event.preventDefault();unlock()">
+      <div style="display:flex;gap:6px;align-items:center;">
+        <input id="pass-in" type="password" autofocus autocomplete="current-password" placeholder="Enter admin password...">
+        <button type="button" class="btn" onclick="const p=document.getElementById('pass-in');p.type=p.type==='password'?'text':'password';this.textContent=p.type==='password'?'👁️':'🙈'" title="Show/Hide Password">👁️</button>
+      </div>
+      <div style="display:flex;gap:8px;justify-content:center;margin-top:12px;">
+        <button id="unlock-btn" type="submit" class="btn btn-lime">🔓 Unlock Admin (Enter)</button>
+        <a class="btn" href="../">← Back Home</a>
+      </div>
+    </form>
     <p id="gate-err" style="color:#be123c;font-weight:800;font-size:0.82rem;margin-top:10px;"></p>
   </div>
 
@@ -104,13 +114,15 @@ input[type="color"] { height: 36px; padding: 2px; cursor: pointer; }
         <strong>Study Zine CMS</strong>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button class="btn btn-lime" onclick="saveAll(true)">💾 Save &amp; Sync Sheet</button>
-        <a class="btn btn-sky" href="../">👁️ View Site ↗</a>
+        <button id="undo-btn" class="btn" onclick="undoLast()" disabled title="Undo last delete">↩ Undo</button>
+        <button class="btn btn-lime" onclick="saveAll(true)" title="Ctrl+S">💾 Save &amp; Sync Sheet</button>
+        <button class="btn btn-sky" onclick="saveLocal();window.open('../','_blank')">👁️ Preview as Student ↗</button>
         <button class="btn btn-rose" onclick="logout()">Lock</button>
       </div>
     </header>
 
     <div id="wizard-bar" class="wizard"></div>
+    <div id="admin-stats" class="stats-bar"></div>
 
     <div class="tabs">
       <button class="tab active" onclick="tab('t-panels', this)">📚 Panels &amp; Files</button>
@@ -125,15 +137,46 @@ input[type="color"] { height: 36px; padding: 2px; cursor: pointer; }
       <div class="card" style="background:#EEF2FF;">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
           <h3 style="margin:0;">📁 Drop Folder → Auto-Create Panels &amp; Upload All PDFs/Images to Drive</h3>
-          <button class="btn btn-lime" onclick="addPanel()">+ New Blank Panel</button>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="btn btn-lime" onclick="addPanel()">+ New Blank Panel</button>
+            <button class="btn btn-tan" onclick="toggleNewSemBox()">🧹 1-Click New Semester</button>
+            <label class="btn btn-sky" style="margin:0;">📥 Import Subject JSON <input type="file" accept=".json" style="display:none;" onchange="importSinglePanel(this)"></label>
+          </div>
+        </div>
+        <div id="new-sem-box" style="display:none;background:#fff;border:2px solid #141414;border-radius:10px;padding:12px;margin-bottom:10px;">
+          <b>🧹 1-Click New Semester Switch (Auto-backs up current semester first!)</b>
+          <div class="g3" style="margin-top:8px;">
+            <div><label>New Semester Badge</label><input id="ns-badge" type="text" placeholder="e.g. BE IT • SEM 4"></div>
+            <div><label>New Page Title</label><input id="ns-title" type="text" placeholder="e.g. BE IT SEM-4 • Study Zine"></div>
+            <div style="display:flex;align-items:flex-end;gap:8px;">
+              <label style="display:inline-flex;align-items:center;gap:4px;margin:0;"><input type="checkbox" id="ns-fc" checked> Clear Cards</label>
+              <label style="display:inline-flex;align-items:center;gap:4px;margin:0;"><input type="checkbox" id="ns-mcq" checked> Clear MCQs</label>
+            </div>
+          </div>
+          <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-rose" onclick="runNewSemester()">⚡ Backup, Clear All Panels &amp; Ready for Folder Drop</button>
+            <button class="btn" onclick="toggleNewSemBox()">Cancel</button>
+          </div>
         </div>
         <div id="folder-drop" class="dropzone" style="background:#fff;" ondragover="event.preventDefault();this.classList.add('drag')" ondragleave="this.classList.remove('drag')" ondrop="handleFolderDrop(event)" onclick="document.getElementById('folder-pick').click()">
-          📂 Drag &amp; Drop a Subject Folder (or entire <code>all study</code> folder) here — or click to pick a folder!
-          <input type="file" id="folder-pick" webkitdirectory directory multiple style="display:none;" onchange="handleFolderPick(this.files)">
+          📂 Drag &amp; Drop a Subject Folder (or entire semester folder) here — or click to pick a folder!
+          <input type="file" id="folder-pick" webkitdirectory directory multiple style="display:none;" onchange="handleFolderPick(this.files);this.value=''">
         </div>
       </div>
+
       <div class="card">
-        <h3 style="margin-top:0;">Subject Panels (Add, Duplicate, Sub-Buttons, Reorder, Delete)</h3>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+          <input id="admin-search" type="text" style="flex:1;min-width:200px;" placeholder="🔍 Filter panels or PDFs inside Admin..." oninput="renderPanels()">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="btn" onclick="selectAllPanels(true)">☑️ Select All</button>
+            <button class="btn" onclick="selectAllPanels(false)">☐ None</button>
+            <button class="btn btn-sky" onclick="bulkPanelAction('show')">👁️ Show</button>
+            <button class="btn btn-tan" onclick="bulkPanelAction('hide')">🙈 Hide</button>
+            <button class="btn btn-rose" onclick="bulkPanelAction('delete')">🗑 Delete Selected</button>
+            <button class="btn" onclick="bulkApplyPalette()">🎨 Auto-Colors</button>
+            <button class="btn" onclick="checkBrokenLinks()">🩺 Check Links</button>
+          </div>
+        </div>
         <div id="panels-list"></div>
       </div>
     </div>
@@ -148,12 +191,15 @@ input[type="color"] { height: 36px; padding: 2px; cursor: pointer; }
           <div><label>Default Site Theme</label><select id="s-theme"><option value="light">Light</option><option value="dark">Dark</option></select></div>
         </div>
         <div style="margin-top:8px;"><label>Banner Text</label><input id="s-anntxt" type="text"></div>
+        <div style="margin-top:8px;"><label>Banner Click Link (optional)</label><input id="s-annlink" type="text" placeholder="https://..."></div>
       </div>
       <div class="card">
         <h3 style="margin-top:0;">🎨 Site Branding &amp; Security</h3>
         <div class="g3">
           <div><label>Top Badge</label><input id="s-badge" type="text"></div>
           <div><label>Site Title</label><input id="s-title" type="text"></div>
+          <div><label>Browser Tab Title</label><input id="s-pagetitle" type="text" placeholder="BE IT SEM-3 • Study Zine"></div>
+          <div><label>Favicon Emoji</label><input id="s-fav" type="text" placeholder="⚡"></div>
           <div><label>Search Placeholder</label><input id="s-search" type="text"></div>
           <div><label>Footer Badge</label><input id="s-fbadge" type="text"></div>
           <div><label>Footer Name</label><input id="s-fname" type="text"></div>
@@ -165,19 +211,23 @@ input[type="color"] { height: 36px; padding: 2px; cursor: pointer; }
         </div>
       </div>
       <div class="card">
-        <h3 style="margin-top:0;">🎛️ Micro-Customization: Colors, Grid &amp; Top/Footer Controls</h3>
+        <h3 style="margin-top:0;">🎛️ Micro-Customization: Colors, Grid, Shadows &amp; UI Controls</h3>
         <div class="g3">
           <div><label>Light Background</label><input id="s-lightbg" type="color" value="#FAF8F3"></div>
           <div><label>Dark Background</label><input id="s-darkbg" type="color" value="#0B0F19"></div>
           <div><label>Accent Color</label><input id="s-accent" type="color" value="#BEF264"></div>
           <div><label>Desktop Grid Columns</label><select id="s-cols"><option value="2">2 Columns</option><option value="3">3 Columns</option><option value="1">1 Column</option></select></div>
           <div><label>Card Corner Style</label><select id="s-radius"><option value="15px">Rounded (15px)</option><option value="4px">Sharp (4px)</option><option value="24px">Pill (24px)</option></select></div>
+          <div><label>Card Border Width</label><select id="s-bw"><option value="2px">Medium (2px)</option><option value="1px">Thin (1px)</option><option value="3px">Thick (3px)</option></select></div>
+          <div><label>Card Shadow Style</label><select id="s-shadow"><option value="brutal">Neo-Brutal Hard</option><option value="soft">Soft Blur</option><option value="flat">Flat (None)</option></select></div>
+          <div><label>Font Size Scale</label><select id="s-fscale"><option value="normal">Normal</option><option value="compact">Compact</option><option value="large">Large</option></select></div>
         </div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;">
           <label style="display:inline-flex;align-items:center;gap:5px;margin:0;"><input type="checkbox" id="s-hidesearch"> Hide Search Bar</label>
           <label style="display:inline-flex;align-items:center;gap:5px;margin:0;"><input type="checkbox" id="s-hidepin"> Hide Pin Filter ⭐</label>
           <label style="display:inline-flex;align-items:center;gap:5px;margin:0;"><input type="checkbox" id="s-hideshare"> Hide Share 📤</label>
           <label style="display:inline-flex;align-items:center;gap:5px;margin:0;"><input type="checkbox" id="s-hidedone"> Hide Done Counter</label>
+          <label style="display:inline-flex;align-items:center;gap:5px;margin:0;"><input type="checkbox" id="s-hideadmin"> Hide Admin 🔐 Icon</label>
         </div>
         <button class="btn btn-lime" style="margin-top:10px;" onclick="applySiteForm()">💾 Apply &amp; Save All</button>
       </div>
@@ -207,7 +257,11 @@ input[type="color"] { height: 36px; padding: 2px; cursor: pointer; }
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
           <h3 style="margin:0;">Manage Flashcards</h3>
-          <select id="fc-filter" style="width:220px;" onchange="renderFCAdmin()"></select>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            <select id="fc-filter" style="width:190px;" onchange="renderFCAdmin()"></select>
+            <button class="btn" onclick="selectAllFC(true)">☑️ All</button>
+            <button class="btn btn-rose" onclick="delSelectedFC()">🗑 Delete Selected</button>
+          </div>
         </div>
         <div id="fc-list"></div>
       </div>
@@ -215,26 +269,39 @@ input[type="color"] { height: 36px; padding: 2px; cursor: pointer; }
 
     <!-- 4. MCQs -->
     <div id="t-mcq" class="panel">
-      <div class="card">
-        <h3 style="margin-top:0;">Add MCQ</h3>
-        <div class="g2">
-          <div><label>Subject</label><select id="q-add-subj"></select></div>
-          <div><label>Correct Option (1–4)</label><select id="q-add-ans"><option value="0">Option 1</option><option value="1">Option 2</option><option value="2">Option 3</option><option value="3">Option 4</option></select></div>
+      <div class="g2">
+        <div class="card">
+          <h3 style="margin-top:0;">Add Single MCQ</h3>
+          <div class="g2">
+            <div><label>Subject</label><select id="q-add-subj"></select></div>
+            <div><label>Correct Option (1–4)</label><select id="q-add-ans"><option value="0">Option 1</option><option value="1">Option 2</option><option value="2">Option 3</option><option value="3">Option 4</option></select></div>
+          </div>
+          <div style="margin-top:8px;"><label>Question</label><input id="q-add-q" type="text"></div>
+          <div class="g2" style="margin-top:8px;">
+            <div><label>Option 1</label><input id="q-o0" type="text"></div>
+            <div><label>Option 2</label><input id="q-o1" type="text"></div>
+            <div><label>Option 3</label><input id="q-o2" type="text"></div>
+            <div><label>Option 4</label><input id="q-o3" type="text"></div>
+          </div>
+          <div style="margin-top:8px;"><label>Explanation</label><input id="q-add-exp" type="text"></div>
+          <button class="btn btn-lime" style="margin-top:10px;" onclick="addMCQ()">+ Add MCQ</button>
         </div>
-        <div style="margin-top:8px;"><label>Question</label><input id="q-add-q" type="text"></div>
-        <div class="g2" style="margin-top:8px;">
-          <div><label>Option 1</label><input id="q-o0" type="text"></div>
-          <div><label>Option 2</label><input id="q-o1" type="text"></div>
-          <div><label>Option 3</label><input id="q-o2" type="text"></div>
-          <div><label>Option 4</label><input id="q-o3" type="text"></div>
+        <div class="card">
+          <h3 style="margin-top:0;">⚡ Bulk Import MCQs</h3>
+          <label>Subject</label><select id="q-bulk-subj"></select>
+          <label style="margin-top:8px;">Paste lines as <code>Question | Opt1 | Opt2 | Opt3 | Opt4 | Ans(1-4) | Explanation</code></label>
+          <textarea id="q-bulk-txt" rows="6" placeholder="What is DBMS? | Database Mgmt System | File | OS | Compiler | 1 | Full form of DBMS"></textarea>
+          <button class="btn btn-sky" style="margin-top:10px;" onclick="bulkAddMCQ()">⚡ Import All MCQs</button>
         </div>
-        <div style="margin-top:8px;"><label>Explanation</label><input id="q-add-exp" type="text"></div>
-        <button class="btn btn-lime" style="margin-top:10px;" onclick="addMCQ()">+ Add MCQ</button>
       </div>
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
           <h3 style="margin:0;">Manage MCQs</h3>
-          <select id="q-filter" style="width:220px;" onchange="renderMCQAdmin()"></select>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            <select id="q-filter" style="width:190px;" onchange="renderMCQAdmin()"></select>
+            <button class="btn" onclick="selectAllMCQ(true)">☑️ All</button>
+            <button class="btn btn-rose" onclick="delSelectedMCQ()">🗑 Delete Selected</button>
+          </div>
         </div>
         <div id="q-list"></div>
       </div>
@@ -256,7 +323,16 @@ input[type="color"] { height: 36px; padding: 2px; cursor: pointer; }
           <label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer;background:var(--bg);padding:6px 10px;border:1.5px solid #141414;border-radius:8px;">
             <input type="checkbox" id="s-autosync" onchange="SITE.settings.autoSyncDrive=this.checked;saveAll(true);"> ⚡ Auto-Sync Drive (5 min)
           </label>
+          <span id="autosync-badge" class="stat-pill"></span>
         </div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0;">🗂️ Semester Presets &amp; Archives</h3>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <input id="arch-name" type="text" style="width:200px;" placeholder="e.g. Sem 3 Final">
+          <button class="btn btn-lime" onclick="saveArchive()">💾 Save Current as Preset</button>
+        </div>
+        <div id="arch-list" style="margin-top:10px;"></div>
       </div>
       <div class="card">
         <h3 style="margin-top:0;">💾 Backup, Export &amp; GitHub Direct Publish</h3>
@@ -305,18 +381,56 @@ let SITE = (function () {
   return JSON.parse(JSON.stringify(window.DEFAULT_SITE_DATA));
 })();
 
-function toast(msg) {
-  const t = document.getElementById('toast');
-  t.textContent = msg;
-  t.style.display = 'block';
-  clearTimeout(t._tm);
-  t._tm = setTimeout(() => { t.style.display = 'none'; }, 2800);
+const UNDO_STACK = [];
+function pushUndo(label) {
+  UNDO_STACK.push({ label, data: JSON.stringify(SITE) });
+  if (UNDO_STACK.length > 15) UNDO_STACK.shift();
+  const b = document.getElementById('undo-btn');
+  if (b) b.disabled = false;
 }
+function undoLast() {
+  if (!UNDO_STACK.length) return;
+  const item = UNDO_STACK.pop();
+  SITE = JSON.parse(item.data);
+  saveLocal(); initAll();
+  const b = document.getElementById('undo-btn');
+  if (b) b.disabled = UNDO_STACK.length === 0;
+  toast('↩ Undid: ' + item.label);
+}
+
+function toast(msg) {
+  const wrap = document.getElementById('toast');
+  const el = document.createElement('div');
+  el.className = 'toast-item';
+  el.textContent = msg;
+  wrap.appendChild(el);
+  setTimeout(() => { el.remove(); }, 2800);
+}
+
+function cleanUrl(u) {
+  const s = String(u || '').trim();
+  if (!s) return '';
+  if (/^(https?:|mailto:|tel:|data:|#|\/|\.\.?\/|[a-z0-9_-]+\/)/i.test(s)) return s;
+  return 'https://' + s;
+}
+
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+    if (document.getElementById('app').style.display !== 'none') {
+      e.preventDefault();
+      saveAll(true);
+    }
+  }
+});
 
 async function unlock() {
   const val = document.getElementById('pass-in').value;
+  const btn = document.getElementById('unlock-btn');
+  const err = document.getElementById('gate-err');
+  err.textContent = '';
   const url = (SITE.settings && SITE.settings.scriptUrl) || (window.DEFAULT_SITE_DATA && window.DEFAULT_SITE_DATA.settings && window.DEFAULT_SITE_DATA.settings.scriptUrl) || '';
   if (url) {
+    btn.disabled = true; btn.textContent = '⏳ Verifying...';
     try {
       const r = await fetch(url, { method: 'POST', body: JSON.stringify({ action: 'verify', password: val }) });
       const res = await r.json();
@@ -326,12 +440,14 @@ async function unlock() {
         enterApp(val);
         return;
       }
-      document.getElementById('gate-err').textContent = 'Wrong password!';
+      err.textContent = 'Wrong password!';
+      btn.disabled = false; btn.textContent = '🔓 Unlock Admin (Enter)';
       return;
     } catch (e) {}
+    btn.disabled = false; btn.textContent = '🔓 Unlock Admin (Enter)';
   }
   if (val === ADMIN_PASS) { enterApp(val); return; }
-  document.getElementById('gate-err').textContent = 'Wrong password!';
+  err.textContent = 'Wrong password!';
 }
 
 function enterApp(pass) {
@@ -434,15 +550,22 @@ function initAll() {
   document.getElementById('sync-url').value = st.scriptUrl || '';
   document.getElementById('drive-fid').value = st.driveFolderId || '';
   document.getElementById('s-autosync').checked = !!st.autoSyncDrive;
+  document.getElementById('s-annlink').value = st.announcementLink || '';
+  document.getElementById('s-pagetitle').value = st.pageTitle || '';
+  document.getElementById('s-fav').value = st.faviconEmoji || '⚡';
   document.getElementById('s-lightbg').value = st.lightBg || '#FAF8F3';
   document.getElementById('s-darkbg').value = st.darkBg || '#0B0F19';
   document.getElementById('s-accent').value = st.accentColor || '#BEF264';
   document.getElementById('s-cols').value = String(st.gridCols || '2');
   document.getElementById('s-radius').value = st.cardRadius || '15px';
+  document.getElementById('s-bw').value = st.cardBorderWidth || '2px';
+  document.getElementById('s-shadow').value = st.cardShadow || 'brutal';
+  document.getElementById('s-fscale').value = st.fontScale || 'normal';
   document.getElementById('s-hidesearch').checked = !!st.hideSearch;
   document.getElementById('s-hidepin').checked = !!st.hidePinFilter;
   document.getElementById('s-hideshare').checked = !!st.hideShare;
   document.getElementById('s-hidedone').checked = !!st.hideDoneCount;
+  document.getElementById('s-hideadmin').checked = !!st.hideAdminLink;
 
   const gh = JSON.parse(localStorage.getItem(GH_KEY) || '{}');
   document.getElementById('gh-owner').value = gh.owner || 'gitthub1428';
@@ -450,15 +573,36 @@ function initAll() {
   document.getElementById('gh-token').value = gh.token || '';
 
   renderWizard();
+  renderStats();
   renderPanels();
   populateSubjSelects();
   renderFCAdmin();
   renderMCQAdmin();
+  renderArchives();
+}
+
+function renderStats() {
+  const subs = SITE.subjects || [];
+  const pdfs = subs.reduce((a, s) => a + (s.originals || []).length, 0);
+  const imgs = subs.reduce((a, s) => a + (s.images || []).length, 0);
+  const miss = subs.filter(s => !s.guideUrl && !s.mindmapUrl && !s.readerUrl).length;
+  document.getElementById('admin-stats').innerHTML = `
+    <span class="stat-pill">📚 ${subs.length} Panels</span>
+    <span class="stat-pill">📄 ${pdfs} PDFs</span>
+    <span class="stat-pill">🖼️ ${imgs} Images</span>
+    <span class="stat-pill">🃏 ${(SITE.flashcards || []).length} Cards</span>
+    <span class="stat-pill">⚡ ${(SITE.mcqs || []).length} MCQs</span>
+    ${miss ? `<span class="stat-pill" style="background:#FEF08A;">⚠️ ${miss} Empty Panels</span>` : ''}
+  `;
+  const badge = document.getElementById('autosync-badge');
+  if (badge) badge.textContent = (SITE.settings && SITE.settings.autoSyncDrive) ? ('⚡ Auto-Sync ON • ' + (SITE.updatedAt ? SITE.updatedAt.slice(0, 16).replace('T', ' ') : 'Ready')) : 'Auto-Sync OFF';
 }
 
 async function applySiteForm() {
   SITE.settings.badge = document.getElementById('s-badge').value;
   SITE.settings.title = document.getElementById('s-title').value;
+  SITE.settings.pageTitle = document.getElementById('s-pagetitle').value;
+  SITE.settings.faviconEmoji = document.getElementById('s-fav').value;
   SITE.settings.searchPlaceholder = document.getElementById('s-search').value;
   SITE.settings.footerBadge = document.getElementById('s-fbadge').value;
   SITE.settings.footerName = document.getElementById('s-fname').value;
@@ -466,16 +610,21 @@ async function applySiteForm() {
   SITE.settings.defaultTheme = document.getElementById('s-theme').value;
   SITE.settings.announcementOn = document.getElementById('s-annon').value === 'true';
   SITE.settings.announcementText = document.getElementById('s-anntxt').value;
+  SITE.settings.announcementLink = cleanUrl(document.getElementById('s-annlink').value);
   SITE.settings.announcementBg = document.getElementById('s-annbg').value;
   SITE.settings.lightBg = document.getElementById('s-lightbg').value;
   SITE.settings.darkBg = document.getElementById('s-darkbg').value;
   SITE.settings.accentColor = document.getElementById('s-accent').value;
   SITE.settings.gridCols = document.getElementById('s-cols').value;
   SITE.settings.cardRadius = document.getElementById('s-radius').value;
+  SITE.settings.cardBorderWidth = document.getElementById('s-bw').value;
+  SITE.settings.cardShadow = document.getElementById('s-shadow').value;
+  SITE.settings.fontScale = document.getElementById('s-fscale').value;
   SITE.settings.hideSearch = document.getElementById('s-hidesearch').checked;
   SITE.settings.hidePinFilter = document.getElementById('s-hidepin').checked;
   SITE.settings.hideShare = document.getElementById('s-hideshare').checked;
   SITE.settings.hideDoneCount = document.getElementById('s-hidedone').checked;
+  SITE.settings.hideAdminLink = document.getElementById('s-hideadmin').checked;
   const np = document.getElementById('s-newpass').value.trim();
   if (np) {
     const oldPass = ADMIN_PASS;
@@ -540,17 +689,27 @@ const BUILTIN_BTNS = [
 
 function renderPanels() {
   const el = document.getElementById('panels-list');
+  const q = (document.getElementById('admin-search') ? document.getElementById('admin-search').value : '').trim().toLowerCase();
   el.innerHTML = (SITE.subjects || []).map((s, i) => {
+    if (q) {
+      const mOrig = (s.originals || []).some(o => o.name.toLowerCase().includes(q));
+      if (!(s.name || '').toLowerCase().includes(q) && !(s.code || '').toLowerCase().includes(q) && !mOrig) return '';
+    }
     const bc = s.btnConfig || {};
     return `
     <div class="card" style="background:${s.bg || '#fff'};margin-bottom:14px;${s.hidden ? 'opacity:0.6;' : ''}">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-        <strong>#${i + 1} • ${esc(s.code)} — ${esc(s.name)} ${s.hidden ? '(HIDDEN)' : ''}</strong>
+        <label style="display:inline-flex;align-items:center;gap:7px;margin:0;cursor:pointer;">
+          <input type="checkbox" class="pchk" data-idx="${i}">
+          <strong>#${i + 1} • ${esc(s.code)} — ${esc(s.name)} ${s.hidden ? '(HIDDEN)' : ''}</strong>
+        </label>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button class="btn" onclick="SITE.subjects[${i}].hidden=!SITE.subjects[${i}].hidden;saveLocal();renderPanels()">${s.hidden ? '👁️ Show' : '🙈 Hide'}</button>
           <button class="btn" onclick="movePanel(${i}, -1)">▲</button>
           <button class="btn" onclick="movePanel(${i}, 1)">▼</button>
           <button class="btn btn-sky" onclick="dupPanel(${i})">📋 Duplicate</button>
+          <button class="btn" onclick="exportSinglePanel(${i})" title="Export Subject JSON">📦</button>
+          <button class="btn" onclick="resetPanelStyle(${i})" title="Reset Colors & Buttons">↺</button>
           <button class="btn btn-rose" onclick="delPanel(${i})">🗑 Delete</button>
         </div>
       </div>
@@ -636,6 +795,7 @@ function renderPanels() {
                 <input type="color" title="Text Color" style="width:44px;" value="${b.color || '#141414'}" onchange="SITE.subjects[${i}].extraButtons[${bi}].color=this.value;saveLocal()">
                 <button class="btn" onclick="moveExtraBtn(${i},${bi},-1)">▲</button>
                 <button class="btn" onclick="moveExtraBtn(${i},${bi},1)">▼</button>
+                <button class="btn btn-sky" title="Clone to all panels" onclick="cloneExtraBtn(${i},${bi})">📋 All</button>
                 <button class="btn btn-rose" onclick="SITE.subjects[${i}].extraButtons.splice(${bi},1);saveLocal();renderPanels()">🗑</button>
               </div>
             `).join('')}
@@ -661,11 +821,13 @@ function renderPanels() {
             <input type="file" id="fup-${i}" multiple style="display:none;" onchange="uploadBatch(${i}, this.files)">
           </div>
           <div style="margin-top:10px;">
+            ${((s.originals || []).length + (s.images || []).length) ? `<div style="margin-bottom:6px;"><button class="btn btn-rose" onclick="delSelectedFiles(${i})">🗑 Delete Selected Files/Images</button></div>` : ''}
             ${(s.originals || []).map((o, fi) => `
               <div class="row-item">
-                <input type="text" style="flex:2;min-width:140px;" value="${esc(o.name)}" onchange="renameOrig(${i},${fi},this.value)">
-                <input type="text" style="flex:2;min-width:140px;" value="${esc(o.url)}" onchange="SITE.subjects[${i}].originals[${fi}].url=this.value;saveLocal()">
-                <input type="text" style="width:78px;" value="${esc(o.size || 'PDF')}" title="Size/Tag" onchange="SITE.subjects[${i}].originals[${fi}].size=this.value;saveLocal()">
+                <input type="checkbox" class="fchk-${i}" data-fi="${fi}">
+                <input type="text" style="flex:2;min-width:130px;" value="${esc(o.name)}" onchange="renameOrig(${i},${fi},this.value)">
+                <input type="text" style="flex:2;min-width:130px;" value="${esc(o.url)}" onchange="SITE.subjects[${i}].originals[${fi}].url=cleanUrl(this.value);saveLocal()">
+                <input type="text" style="width:74px;" value="${esc(o.size || 'PDF')}" title="Size/Tag" onchange="SITE.subjects[${i}].originals[${fi}].size=this.value;saveLocal()">
                 <a class="btn btn-sky" href="${esc(o.url)}" target="_blank" rel="noopener noreferrer">↗</a>
                 <button class="btn" onclick="moveOrig(${i},${fi},-1)">▲</button>
                 <button class="btn" onclick="moveOrig(${i},${fi},1)">▼</button>
@@ -674,9 +836,10 @@ function renderPanels() {
             `).join('')}
             ${(s.images || []).map((im, ii) => `
               <div class="row-item" style="background:var(--sky);">
+                <input type="checkbox" class="ichk-${i}" data-ii="${ii}">
                 <span>🖼️</span>
-                <input type="text" style="flex:2;min-width:140px;" value="${esc(im.name)}" onchange="renameImg(${i},${ii},this.value)">
-                <input type="text" style="flex:2;min-width:140px;" value="${esc(im.url)}" onchange="SITE.subjects[${i}].images[${ii}].url=this.value;saveLocal()">
+                <input type="text" style="flex:2;min-width:130px;" value="${esc(im.name)}" onchange="renameImg(${i},${ii},this.value)">
+                <input type="text" style="flex:2;min-width:130px;" value="${esc(im.url)}" onchange="SITE.subjects[${i}].images[${ii}].url=cleanUrl(this.value);saveLocal()">
                 <a class="btn" href="${esc(im.url)}" target="_blank" rel="noopener noreferrer">↗</a>
                 <button class="btn" onclick="moveImg(${i},${ii},-1)">▲</button>
                 <button class="btn" onclick="moveImg(${i},${ii},1)">▼</button>
@@ -721,7 +884,125 @@ function movePanel(i, dir) {
 }
 function delPanel(i) {
   if (!confirm('Delete this subject panel?')) return;
+  pushUndo('Delete panel ' + (SITE.subjects[i].code || ''));
   SITE.subjects.splice(i, 1); saveLocal(); initAll();
+}
+function toggleNewSemBox() {
+  const b = document.getElementById('new-sem-box');
+  b.style.display = b.style.display === 'none' ? 'block' : 'none';
+}
+function runNewSemester() {
+  if (!confirm('Backup current semester, clear all panels, and prepare for new semester?')) return;
+  pushUndo('New Semester Reset');
+  exportBackup();
+  SITE.subjects = [];
+  if (document.getElementById('ns-fc').checked) SITE.flashcards = [];
+  if (document.getElementById('ns-mcq').checked) SITE.mcqs = [];
+  const nb = document.getElementById('ns-badge').value.trim();
+  const nt = document.getElementById('ns-title').value.trim();
+  if (nb) SITE.settings.badge = nb;
+  if (nt) SITE.settings.pageTitle = nt;
+  saveLocal(); initAll(); toggleNewSemBox();
+  toast('✅ Ready! Now drop your new semester folder above.');
+}
+function selectAllPanels(flag) { document.querySelectorAll('.pchk').forEach(c => c.checked = flag); }
+function bulkPanelAction(act) {
+  const idxs = Array.from(document.querySelectorAll('.pchk:checked')).map(c => Number(c.dataset.idx)).sort((a,b) => b - a);
+  if (!idxs.length) { toast('Select at least one panel first!'); return; }
+  if (act === 'delete') {
+    if (!confirm(`Delete ${idxs.length} selected panels?`)) return;
+    pushUndo(`Bulk delete ${idxs.length} panels`);
+    idxs.forEach(i => SITE.subjects.splice(i, 1));
+  } else {
+    idxs.forEach(i => { SITE.subjects[i].hidden = (act === 'hide'); });
+  }
+  saveLocal(); initAll(); toast('✅ Bulk action applied!');
+}
+function bulkApplyPalette() {
+  pushUndo('Auto-Colors');
+  (SITE.subjects || []).forEach((s, i) => {
+    const p = COLOR_PRESETS[i % COLOR_PRESETS.length];
+    s.bg = p.bg; s.darkBg = p.dark;
+  });
+  saveLocal(); renderPanels(); toast('🎨 Applied matching palette to all panels!');
+}
+function checkBrokenLinks() {
+  const issues = (SITE.subjects || []).filter(s => !s.guideUrl || !s.mindmapUrl || !s.readerUrl).map(s => s.short || s.code);
+  if (!issues.length) toast('✅ All panels have Guide, MindMap & Audio URLs!');
+  else toast('⚠️ Missing links in: ' + issues.join(', '));
+}
+function exportSinglePanel(i) {
+  const s = SITE.subjects[i];
+  const blob = new Blob([JSON.stringify(s, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = (s.short_dir || s.code || 'subject') + '.json'; a.click();
+}
+function importSinglePanel(input) {
+  const f = input.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const s = JSON.parse(r.result);
+      if (!s || !s.code) throw new Error('Invalid subject JSON');
+      SITE.subjects = SITE.subjects || [];
+      SITE.subjects.push(s);
+      saveLocal(); initAll(); toast('✅ Imported subject: ' + s.code);
+    } catch (e) { toast('❌ Invalid subject JSON'); }
+  };
+  r.readAsText(f);
+  input.value = '';
+}
+function resetPanelStyle(i) {
+  const p = COLOR_PRESETS[i % COLOR_PRESETS.length];
+  SITE.subjects[i].bg = p.bg; SITE.subjects[i].darkBg = p.dark;
+  delete SITE.subjects[i].textColor; delete SITE.subjects[i].btnConfig;
+  saveLocal(); renderPanels(); toast('↺ Panel colors & buttons reset!');
+}
+function cloneExtraBtn(si, bi) {
+  const btn = SITE.subjects[si].extraButtons[bi];
+  (SITE.subjects || []).forEach((s, idx) => {
+    if (idx !== si) { s.extraButtons = s.extraButtons || []; s.extraButtons.push(JSON.parse(JSON.stringify(btn))); }
+  });
+  saveLocal(); renderPanels(); toast('📋 Sub-button cloned to all panels!');
+}
+function delSelectedFiles(i) {
+  const fIdxs = Array.from(document.querySelectorAll(`.fchk-${i}:checked`)).map(c => Number(c.dataset.fi)).sort((a,b) => b - a);
+  const iIdxs = Array.from(document.querySelectorAll(`.ichk-${i}:checked`)).map(c => Number(c.dataset.ii)).sort((a,b) => b - a);
+  if (!fIdxs.length && !iIdxs.length) { toast('Select files/images first!'); return; }
+  pushUndo('Delete selected files');
+  fIdxs.forEach(fi => deleteOrig(i, fi));
+  iIdxs.forEach(ii => deleteImg(i, ii));
+  toast(`🗑 Deleted ${fIdxs.length + iIdxs.length} items`);
+}
+function saveArchive() {
+  const name = document.getElementById('arch-name').value.trim() || ('Preset ' + new Date().toLocaleDateString());
+  SITE.archives = SITE.archives || [];
+  const snap = JSON.parse(JSON.stringify({ subjects: SITE.subjects, flashcards: SITE.flashcards, mcqs: SITE.mcqs, badge: SITE.settings.badge }));
+  SITE.archives.unshift({ name, savedAt: new Date().toISOString(), snap });
+  document.getElementById('arch-name').value = '';
+  saveLocal(); renderArchives(); toast('💾 Saved semester preset: ' + name);
+}
+function loadArchive(idx) {
+  const a = (SITE.archives || [])[idx]; if (!a) return;
+  if (!confirm(`Switch to preset "${a.name}"?`)) return;
+  pushUndo('Switch Preset ' + a.name);
+  SITE.subjects = JSON.parse(JSON.stringify(a.snap.subjects || []));
+  SITE.flashcards = JSON.parse(JSON.stringify(a.snap.flashcards || []));
+  SITE.mcqs = JSON.parse(JSON.stringify(a.snap.mcqs || []));
+  if (a.snap.badge) SITE.settings.badge = a.snap.badge;
+  saveLocal(); initAll(); toast('✅ Loaded preset: ' + a.name);
+}
+function delArchive(idx) { SITE.archives.splice(idx, 1); saveLocal(); renderArchives(); }
+function renderArchives() {
+  const el = document.getElementById('arch-list'); if (!el) return;
+  el.innerHTML = (SITE.archives || []).map((a, idx) => `
+    <div class="row-item">
+      <b>🗂️ ${esc(a.name)}</b> <span style="font-size:0.78rem;">(${(a.snap.subjects || []).length} panels • ${a.savedAt.slice(0,10)})</span>
+      <div style="display:flex;gap:6px;">
+        <button class="btn btn-sky" onclick="loadArchive(${idx})">Load</button>
+        <button class="btn btn-rose" onclick="delArchive(${idx})">🗑</button>
+      </div>
+    </div>
+  `).join('') || '<span style="font-size:0.82rem;color:#52524E;">No saved semester presets yet.</span>';
 }
 
 function addFileUrl(i) {
@@ -946,8 +1227,8 @@ function deleteImg(si, ii) {
 
 function populateSubjSelects() {
   const opts = (SITE.subjects || []).map(s => `<option value="${s.code}">${s.short} — ${s.name}</option>`).join('');
-  ['fc-add-subj', 'fc-bulk-subj', 'q-add-subj'].forEach(id => document.getElementById(id).innerHTML = opts);
-  ['fc-filter', 'q-filter'].forEach(id => document.getElementById(id).innerHTML = '<option value="ALL">All Subjects</option>' + opts);
+  ['fc-add-subj', 'fc-bulk-subj', 'q-add-subj', 'q-bulk-subj'].forEach(id => { const el = document.getElementById(id); if (el) el.innerHTML = opts; });
+  ['fc-filter', 'q-filter'].forEach(id => { const el = document.getElementById(id); if (el) el.innerHTML = '<option value="ALL">All Subjects</option>' + opts; });
 }
 
 function addFC() {
@@ -984,14 +1265,39 @@ function renderFCAdmin() {
   document.getElementById('fc-list').innerHTML = list.slice(0, 60).map(({ c, idx }) => `
     <div class="row-item" style="flex-direction:column;align-items:stretch;">
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+        <input type="checkbox" class="fcchk" data-idx="${idx}">
         <b style="min-width:90px;">[${esc(c.code)}]</b>
         <input type="text" style="flex:1;min-width:120px;" value="${esc(c.tag || '')}" placeholder="Tag" onchange="SITE.flashcards[${idx}].tag=this.value;saveLocal()">
         <input type="text" style="flex:2;min-width:180px;" value="${esc(c.q)}" placeholder="Question" onchange="SITE.flashcards[${idx}].q=this.value;saveLocal()">
-        <button class="btn btn-rose" onclick="SITE.flashcards.splice(${idx},1);saveLocal();renderFCAdmin()">🗑</button>
+        <button class="btn btn-rose" onclick="pushUndo('Delete card');SITE.flashcards.splice(${idx},1);saveLocal();renderFCAdmin();renderStats()">🗑</button>
       </div>
       <textarea rows="2" onchange="SITE.flashcards[${idx}].a=this.value;saveLocal()">${esc(c.a)}</textarea>
     </div>
   `).join('');
+}
+function selectAllFC(flag) { document.querySelectorAll('.fcchk').forEach(c => c.checked = flag); }
+function delSelectedFC() {
+  const idxs = Array.from(document.querySelectorAll('.fcchk:checked')).map(c => Number(c.dataset.idx)).sort((a,b) => b - a);
+  if (!idxs.length) { toast('Select flashcards first!'); return; }
+  pushUndo(`Delete ${idxs.length} cards`);
+  idxs.forEach(i => SITE.flashcards.splice(i, 1));
+  saveLocal(); renderFCAdmin(); renderStats(); toast(`🗑 Deleted ${idxs.length} cards`);
+}
+function bulkAddMCQ() {
+  const code = document.getElementById('q-bulk-subj').value;
+  const lines = document.getElementById('q-bulk-txt').value.split('\n').map(l => l.trim()).filter(Boolean);
+  let added = 0;
+  SITE.mcqs = SITE.mcqs || [];
+  lines.forEach(l => {
+    const p = l.split('|').map(x => x.trim());
+    if (p.length >= 6) {
+      const ans = Math.max(0, Math.min(3, (parseInt(p[5], 10) || 1) - 1));
+      SITE.mcqs.unshift({ code, q: p[0], opts: [p[1], p[2], p[3], p[4]], ans, exp: p[6] || '' });
+      added++;
+    }
+  });
+  document.getElementById('q-bulk-txt').value = '';
+  saveLocal(); renderMCQAdmin(); renderStats(); toast(`⚡ Added ${added} MCQs!`);
 }
 
 function addMCQ() {
@@ -1011,12 +1317,13 @@ function renderMCQAdmin() {
   document.getElementById('q-list').innerHTML = list.map(({ m, idx }) => `
     <div class="row-item" style="flex-direction:column;align-items:stretch;">
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+        <input type="checkbox" class="qchk" data-idx="${idx}">
         <b style="min-width:90px;">[${esc(m.code)}]</b>
         <input type="text" style="flex:2;min-width:200px;" value="${esc(m.q)}" placeholder="Question" onchange="SITE.mcqs[${idx}].q=this.value;saveLocal()">
         <select style="width:110px;" onchange="SITE.mcqs[${idx}].ans=parseInt(this.value,10);saveLocal()">
           ${[0,1,2,3].map(oi => `<option value="${oi}" ${m.ans === oi ? 'selected' : ''}>Opt ${oi + 1}</option>`).join('')}
         </select>
-        <button class="btn btn-rose" onclick="SITE.mcqs.splice(${idx},1);saveLocal();renderMCQAdmin()">🗑</button>
+        <button class="btn btn-rose" onclick="pushUndo('Delete MCQ');SITE.mcqs.splice(${idx},1);saveLocal();renderMCQAdmin();renderStats()">🗑</button>
       </div>
       <div class="g2">
         ${[0,1,2,3].map(oi => `<input type="text" value="${esc((m.opts || [])[oi] || '')}" placeholder="Option ${oi + 1}" onchange="SITE.mcqs[${idx}].opts[${oi}]=this.value;saveLocal()">`).join('')}
@@ -1024,6 +1331,14 @@ function renderMCQAdmin() {
       <input type="text" value="${esc(m.exp || '')}" placeholder="Explanation" onchange="SITE.mcqs[${idx}].exp=this.value;saveLocal()">
     </div>
   `).join('');
+}
+function selectAllMCQ(flag) { document.querySelectorAll('.qchk').forEach(c => c.checked = flag); }
+function delSelectedMCQ() {
+  const idxs = Array.from(document.querySelectorAll('.qchk:checked')).map(c => Number(c.dataset.idx)).sort((a,b) => b - a);
+  if (!idxs.length) { toast('Select MCQs first!'); return; }
+  pushUndo(`Delete ${idxs.length} MCQs`);
+  idxs.forEach(i => SITE.mcqs.splice(i, 1));
+  saveLocal(); renderMCQAdmin(); renderStats(); toast(`🗑 Deleted ${idxs.length} MCQs`);
 }
 
 function saveGH() {
