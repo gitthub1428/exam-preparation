@@ -4,8 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta id="dyn-theme-color" name="theme-color" content="#BEF264">
-<meta id="dyn-apple-title" name="apple-mobile-web-app-title" content="Last Night">
-<link id="dyn-manifest" rel="manifest" href="manifest.json">
 <link id="dyn-fav" rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='52' font-size='52'%3E%E2%9A%A1%3C/text%3E%3C/svg%3E">
 <title>Last Night</title>
 <script src="data.js"></script>
@@ -148,9 +146,6 @@ html[data-theme="dark"] .zbtn-ink { background: #BEF264; color: #141414; border-
   border-radius: 12px; padding: 10px 18px; display: inline-flex; align-items: center;
   gap: 10px; font-weight: 900; font-size: 0.88rem; letter-spacing: 0.3px; flex-wrap: wrap; justify-content: center;
 }
-.subj-grid.compact { grid-template-columns: minmax(0, 1fr) !important; gap: 10px; }
-.subj-grid.compact .scard { padding: 12px 14px; }
-.subj-grid.compact .scard-topics { margin-bottom: 8px; }
 .sync-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #22c55e; margin-right: 4px; }
 .sync-dot.syncing { background: #f59e0b; animation: pulse 1s infinite; }
 .sync-dot.err { background: #ef4444; }
@@ -174,18 +169,19 @@ html[data-theme="dark"] .zbtn-ink { background: #BEF264; color: #141414; border-
   </div>
 
   <header class="topbar">
-    <div class="brand">
-      <span class="brand-badge" id="ui-badge"></span>
-      <span class="brand-title" id="ui-title"></span>
-    </div>
-    <div class="top-right">
-      <span style="display:inline-flex;align-items:center;gap:5px;font-weight:800;font-size:0.82rem;color:var(--ink);margin-right:4px;">
+    <div style="display:flex;align-items:center;justify-content:space-between;width:100%;gap:10px;">
+      <div class="brand">
+        <span class="brand-badge" id="ui-badge"></span>
+        <span class="brand-title" id="ui-title"></span>
+      </div>
+      <span style="display:inline-flex;align-items:center;gap:5px;font-weight:800;font-size:0.82rem;color:var(--ink);white-space:nowrap;">
         <span id="ui-fbadge"></span>
         <span id="ui-fname"></span>
         <span id="ui-fsub" style="color:var(--muted);font-weight:700;font-size:0.78rem;"></span>
       </span>
+    </div>
+    <div class="top-right" style="width:100%;justify-content:flex-end;">
       <button id="pin-filter-btn" class="zbtn" onclick="togglePinFilter()" title="Show Pinned Only">⭐</button>
-      <button id="view-btn" class="zbtn" onclick="toggleViewMode()" title="Grid / Compact View">☰</button>
       <button id="sync-btn" class="zbtn" onclick="forceRefreshSheet()" title="Sync Status / Force Refresh"><span id="sync-dot" class="sync-dot"></span>🔄</button>
       <button class="zbtn" onclick="shareSite()" title="Share with friends">📤 Share</button>
       <button id="theme-btn" class="zbtn" onclick="toggleTheme()" title="Light / Dark Mode (T)">🌙</button>
@@ -231,7 +227,6 @@ function loadInstantState() {
 
 let SITE = loadInstantState();
 let pinFilterOnly = false;
-let compactView = localStorage.getItem('study_zine_view') === 'compact';
 let activeLightbox = null;
 
 function showToast(msg) {
@@ -253,17 +248,6 @@ function safeUrl(u, title) {
   if (/^(https?:|mailto:|tel:|data:|#|\/|\.\.?\/|[a-z0-9_-]+\/)/i.test(s)) return s;
   return 'https://' + s;
 }
-function toggleViewMode() {
-  compactView = !compactView;
-  localStorage.setItem('study_zine_view', compactView ? 'compact' : 'grid');
-  document.getElementById('subj-grid').classList.toggle('compact', compactView);
-  document.getElementById('view-btn').textContent = compactView ? '⊞' : '☰';
-  renderCards();
-}
-if (compactView) {
-  document.getElementById('subj-grid').classList.add('compact');
-  document.getElementById('view-btn').textContent = '⊞';
-}
 
 function isDark() { return document.documentElement.getAttribute('data-theme') === 'dark'; }
 function updateThemeBtn() { document.getElementById('theme-btn').textContent = isDark() ? '☀️ Light' : '🌙 Dark'; }
@@ -284,28 +268,11 @@ function applySettings() {
   badgeEl.style.display = badgeVal ? '' : 'none';
   document.getElementById('ui-title').textContent = st.title !== undefined ? st.title : 'Last Night';
   document.title = st.pageTitle || st.title || 'Last Night';
-  const appName = st.title || st.pageTitle || 'Last Night';
   const favEmoji = st.faviconEmoji || '⚡';
   const accColor = st.accentColor || '#BEF264';
   const favSvg = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='26' fill='%23141414'/%3E%3Crect x='10' y='10' width='108' height='108' rx='20' fill='" + encodeURIComponent(accColor) + "'/%3E%3Ctext x='64' y='84' font-size='64' text-anchor='middle'%3E" + encodeURIComponent(favEmoji) + "%3C/text%3E%3C/svg%3E";
   document.getElementById('dyn-fav').href = favSvg;
   document.getElementById('dyn-theme-color').content = accColor;
-  document.getElementById('dyn-apple-title').content = appName;
-  try {
-    const mf = {
-      name: appName + ' — Study Hub',
-      short_name: appName.slice(0, 20),
-      description: appName + ' — MindMaps & Study Files',
-      start_url: location.origin + location.pathname,
-      display: 'standalone',
-      background_color: st.lightBg || '#FAF8F3',
-      theme_color: accColor,
-      icons: [{ src: favSvg, sizes: '128x128', type: 'image/svg+xml', purpose: 'any maskable' }]
-    };
-    if (window._mfUrl) URL.revokeObjectURL(window._mfUrl);
-    window._mfUrl = URL.createObjectURL(new Blob([JSON.stringify(mf)], { type: 'application/manifest+json' }));
-    document.getElementById('dyn-manifest').href = window._mfUrl;
-  } catch (e) {}
   document.getElementById('ui-fbadge').textContent = st.footerBadge !== undefined ? st.footerBadge : '⚡ MADE BY';
   document.getElementById('ui-fname').textContent = st.footerName !== undefined ? st.footerName : 'VEDANT';
   const fsubEl = document.getElementById('ui-fsub');
@@ -324,7 +291,7 @@ function applySettings() {
   document.documentElement.style.fontSize = st.fontScale === 'compact' ? '14px' : (st.fontScale === 'large' ? '17.5px' : '16px');
 
   const grid = document.getElementById('subj-grid');
-  if (!compactView && window.innerWidth > 780) {
+  if (window.innerWidth > 780) {
     const cols = Number(st.gridCols || 2);
     grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
   } else {
@@ -572,10 +539,6 @@ function syncFromSheet(manual) {
 }
 function forceRefreshSheet() { syncFromSheet(true); }
 syncFromSheet(false);
-
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js').catch(() => {});
-}
 </script>
 </body>
 </html>
