@@ -20,16 +20,32 @@ html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; font-family:
 }
 .btn-lime { background: #BEF264; color: #141414; }
 iframe { width: 100%; height: calc(100% - 50px); border: 0; background: #fff; display: block; }
+body.pure-fs .bar { display: none !important; }
+body.pure-fs iframe { height: 100vh !important; width: 100vw !important; }
 </style>
 </head>
 <body>
 <div id="v-bar" class="bar">
   <button class="btn" onclick="if(history.length>1)history.back();else location.href='./';">← Back</button>
   <div id="v-title" class="title">Loading...</div>
+  <button class="btn" onclick="enterPureFull()" title="100% Pure Full Screen (Esc to exit)">⛶ Full Screen</button>
   <a id="v-dl" class="btn btn-lime" href="#" target="_blank" rel="noopener noreferrer">⬇ Download</a>
 </div>
-<iframe id="v-frame" allow="autoplay" allowfullscreen></iframe>
+<iframe id="v-frame" allow="autoplay; fullscreen" allowfullscreen></iframe>
 <script>
+function enterPureFull() {
+  document.body.classList.add('pure-fs');
+  const el = document.documentElement;
+  if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+  else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+}
+document.addEventListener('fullscreenchange', () => {
+  if (!document.fullscreenElement) document.body.classList.remove('pure-fs');
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') document.body.classList.remove('pure-fs');
+});
+
 const q = new URLSearchParams(location.search);
 const id = q.get('id') || '';
 const title = q.get('title') || 'Study File';
