@@ -235,7 +235,7 @@ input[type="color"] { height: 36px; padding: 2px; cursor: pointer; }
       <div class="card">
         <h3 style="margin-top:0;">💾 Backup, Export &amp; GitHub Direct Publish</h3>
         <div class="g3">
-          <div><label>GitHub Owner</label><input id="gh-owner" type="text" placeholder="devnandanpathology"></div>
+          <div><label>GitHub Owner</label><input id="gh-owner" type="text" placeholder="gitthub1428"></div>
           <div><label>Repo Name</label><input id="gh-repo" type="text" placeholder="exam-preparation"></div>
           <div><label>GitHub Token (PAT)</label><input id="gh-token" type="password" placeholder="ghp_..."></div>
         </div>
@@ -402,7 +402,7 @@ function initAll() {
   document.getElementById('drive-fid').value = st.driveFolderId || '';
 
   const gh = JSON.parse(localStorage.getItem(GH_KEY) || '{}');
-  document.getElementById('gh-owner').value = gh.owner || 'devnandanpathology';
+  document.getElementById('gh-owner').value = gh.owner || 'gitthub1428';
   document.getElementById('gh-repo').value = gh.repo || 'exam-preparation';
   document.getElementById('gh-token').value = gh.token || '';
 
