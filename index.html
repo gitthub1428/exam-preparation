@@ -475,7 +475,7 @@ function pickQM(i, btn) {
 
 // Keyboard shortcuts: '/' focuses search, 'Esc' closes modal
 document.addEventListener('keydown', e => {
-  if (e.key === '/' && document.activeElement.tagName !== 'INPUT') {
+  if (e.key === '/' && !['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) {
     e.preventDefault();
     document.getElementById('global-search').focus();
   } else if (e.key === 'Escape') {

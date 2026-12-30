@@ -267,7 +267,7 @@ input[type="color"] { height: 36px; padding: 2px; cursor: pointer; }
 const STATE_KEY = 'study_zine_state_v1';
 const PASS_KEY = 'study_zine_admin_pass';
 const GH_KEY = 'study_zine_gh_cfg';
-let ADMIN_PASS = localStorage.getItem(PASS_KEY) || 'vedant2026';
+let ADMIN_PASS = localStorage.getItem(PASS_KEY) || '';
 
 const COLOR_PRESETS = [
   { bg: '#C7D2FE', dark: '#312E81', label: 'Periwinkle' },
@@ -324,7 +324,7 @@ function enterApp(pass) {
   initAll();
 }
 function logout() { sessionStorage.removeItem('sz_unlocked'); location.reload(); }
-if (sessionStorage.getItem('sz_unlocked') === ADMIN_PASS) {
+if (ADMIN_PASS && sessionStorage.getItem('sz_unlocked') === ADMIN_PASS) {
   document.getElementById('gate').style.display = 'none';
   document.getElementById('app').style.display = 'block';
   setTimeout(initAll, 0);
@@ -430,7 +430,7 @@ function initAll() {
   renderMCQAdmin();
 }
 
-function applySiteForm() {
+async function applySiteForm() {
   SITE.settings.badge = document.getElementById('s-badge').value;
   SITE.settings.title = document.getElementById('s-title').value;
   SITE.settings.searchPlaceholder = document.getElementById('s-search').value;
@@ -443,12 +443,21 @@ function applySiteForm() {
   SITE.settings.announcementBg = document.getElementById('s-annbg').value;
   const np = document.getElementById('s-newpass').value.trim();
   if (np) {
-    ADMIN_PASS = np; localStorage.setItem(PASS_KEY, np);
+    const oldPass = ADMIN_PASS;
     if (SITE.settings.scriptUrl) {
-      fetch(SITE.settings.scriptUrl, { method: 'POST', body: JSON.stringify({ action: 'changePassword', password: ADMIN_PASS, newPassword: np }) }).catch(() => {});
+      try {
+        const r = await fetch(SITE.settings.scriptUrl, { method: 'POST', body: JSON.stringify({ action: 'changePassword', password: oldPass, newPassword: np }) });
+        const res = await r.json();
+        if (!res.ok) { toast('❌ Password change failed: ' + (res.error || 'Error')); return; }
+      } catch (e) { toast('❌ Network error changing password'); return; }
     }
+    ADMIN_PASS = np;
+    localStorage.setItem(PASS_KEY, np);
+    sessionStorage.setItem('sz_unlocked', np);
+    document.getElementById('s-newpass').value = '';
+    toast('🔐 Password updated!');
   }
-  saveAll(true);
+  await saveAll(true);
 }
 
 function setPreset(i, bg, dark) {
@@ -560,16 +569,19 @@ function renderPanels() {
   `).join('');
 }
 
-function esc(v) { return String(v || '').replace(/"/g, '&quot;'); }
+function esc(v) {
+  return String(v || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
 
 function addPanel() {
   const code = prompt('New Subject Code (e.g. BE03000999):', 'BE03000999');
   if (!code) return;
+  SITE.subjects = SITE.subjects || [];
   SITE.subjects.push({
     id: 'subj_' + Date.now(), short_dir: code.toLowerCase(), code: code, short: 'NEW',
     name: 'New Subject', exam: '2027-01-15T10:30:00', exam_label: '15 Jan • 10:30 AM',
     bg: '#BAE6FD', darkBg: '#0C4A6E', topics: 'Add topics description...',
-    guideUrl: '', mindmapUrl: '', readerUrl: '', originals: [], images: []
+    guideUrl: '', mindmapUrl: '', readerUrl: '', extraButtons: [], originals: [], images: []
   });
   saveLocal(); initAll(); toast('New panel added!');
 }
@@ -687,7 +699,12 @@ async function handleFolderDrop(ev) {
       await new Promise(res => entry.file(f => { collected.push({ file: f, rel: pathPrefix + f.name }); res(); }));
     } else if (entry.isDirectory) {
       const reader = entry.createReader();
-      const entries = await new Promise(res => reader.readEntries(res));
+      let entries = [];
+      while (true) {
+        const batch = await new Promise(res => reader.readEntries(res));
+        if (!batch || !batch.length) break;
+        entries = entries.concat(batch);
+      }
       for (const e of entries) await walk(e, pathPrefix + entry.name + '/');
     }
   }
@@ -819,6 +836,7 @@ function addFC() {
   const a = document.getElementById('fc-add-a').value.trim();
   const tag = document.getElementById('fc-add-tag').value.trim() || 'Card';
   if (!q || !a) return;
+  SITE.flashcards = SITE.flashcards || [];
   SITE.flashcards.unshift({ code, subject: s.name || code, q, a, tag });
   document.getElementById('fc-add-q').value = ''; document.getElementById('fc-add-a').value = '';
   saveLocal(); renderFCAdmin(); toast('Flashcard added!');
@@ -828,6 +846,7 @@ function bulkAddFC() {
   const s = SITE.subjects.find(x => x.code === code) || {};
   const lines = document.getElementById('fc-bulk-txt').value.split('\n').map(l => l.trim()).filter(Boolean);
   let added = 0;
+  SITE.flashcards = SITE.flashcards || [];
   lines.forEach(l => {
     const parts = l.split('|');
     if (parts.length >= 2) {
@@ -856,6 +875,7 @@ function addMCQ() {
   const ans = parseInt(document.getElementById('q-add-ans').value, 10);
   const exp = document.getElementById('q-add-exp').value.trim();
   if (!q || opts.some(x => !x)) return;
+  SITE.mcqs = SITE.mcqs || [];
   SITE.mcqs.unshift({ code, q, opts, ans, exp });
   saveLocal(); renderMCQAdmin(); toast('MCQ added!');
 }

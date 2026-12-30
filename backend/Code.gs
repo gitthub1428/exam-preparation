@@ -2,7 +2,7 @@
 // BE IT Sem 3 Study Hub — Google Sheets + Google Drive Backend (Apps Script)
 // ============================================================================
 
-const DEFAULT_ADMIN_PASS = "vedant2026";
+const DEFAULT_ADMIN_PASS = "vedant2712";
 const CHUNK_SIZE = 40000;
 const DEFAULT_SHEET_ID = "1hVBsdj8b8IIDlFRzDpfdkaIXGaaePuKlaolLupTJg64";
 
