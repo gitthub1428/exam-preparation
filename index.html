@@ -3,8 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#BEF264">
-<link rel="manifest" href="manifest.json">
+<meta id="dyn-theme-color" name="theme-color" content="#BEF264">
+<meta id="dyn-apple-title" name="apple-mobile-web-app-title" content="Last Night">
+<link id="dyn-manifest" rel="manifest" href="manifest.json">
 <link id="dyn-fav" rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='52' font-size='52'%3E%E2%9A%A1%3C/text%3E%3C/svg%3E">
 <title>Last Night</title>
 <script src="data.js"></script>
@@ -282,9 +283,28 @@ function applySettings() {
   badgeEl.style.display = badgeVal ? '' : 'none';
   document.getElementById('ui-title').textContent = st.title !== undefined ? st.title : 'Last Night';
   document.title = st.pageTitle || st.title || 'Last Night';
-  if (st.faviconEmoji) {
-    document.getElementById('dyn-fav').href = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='52' font-size='52'%3E" + encodeURIComponent(st.faviconEmoji) + "%3C/text%3E%3C/svg%3E";
-  }
+  const appName = st.title || st.pageTitle || 'Last Night';
+  const favEmoji = st.faviconEmoji || '⚡';
+  const accColor = st.accentColor || '#BEF264';
+  const favSvg = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='26' fill='%23141414'/%3E%3Crect x='10' y='10' width='108' height='108' rx='20' fill='" + encodeURIComponent(accColor) + "'/%3E%3Ctext x='64' y='84' font-size='64' text-anchor='middle'%3E" + encodeURIComponent(favEmoji) + "%3C/text%3E%3C/svg%3E";
+  document.getElementById('dyn-fav').href = favSvg;
+  document.getElementById('dyn-theme-color').content = accColor;
+  document.getElementById('dyn-apple-title').content = appName;
+  try {
+    const mf = {
+      name: appName + ' — Study Hub',
+      short_name: appName.slice(0, 20),
+      description: appName + ' — MindMaps & Study Files',
+      start_url: location.origin + location.pathname,
+      display: 'standalone',
+      background_color: st.lightBg || '#FAF8F3',
+      theme_color: accColor,
+      icons: [{ src: favSvg, sizes: '128x128', type: 'image/svg+xml', purpose: 'any maskable' }]
+    };
+    if (window._mfUrl) URL.revokeObjectURL(window._mfUrl);
+    window._mfUrl = URL.createObjectURL(new Blob([JSON.stringify(mf)], { type: 'application/manifest+json' }));
+    document.getElementById('dyn-manifest').href = window._mfUrl;
+  } catch (e) {}
   document.getElementById('global-search').placeholder = st.searchPlaceholder || '🔍 Search subject or PDF...';
   document.getElementById('ui-fbadge').textContent = st.footerBadge !== undefined ? st.footerBadge : '⚡ MADE BY';
   document.getElementById('ui-fname').textContent = st.footerName !== undefined ? st.footerName : 'VEDANT';
