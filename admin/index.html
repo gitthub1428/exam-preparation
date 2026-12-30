@@ -741,8 +741,9 @@ function renderPanels() {
       <div style="margin-top:8px;"><label>Topics Description</label><input type="text" value="${esc(s.topics || '')}" onchange="SITE.subjects[${i}].topics=this.value;saveLocal()"></div>
       <div style="margin-top:8px;">
         <label>MindMap PDF URL</label>
-        <div style="display:flex;gap:4px;">
-          <input type="text" value="${esc(s.mindmapUrl || '')}" onchange="SITE.subjects[${i}].mindmapUrl=this.value;saveLocal()">
+        <div style="display:flex;gap:4px;flex-wrap:wrap;">
+          <input type="text" style="flex:1;min-width:180px;" value="${esc(s.mindmapUrl || '')}" onchange="SITE.subjects[${i}].mindmapUrl=this.value;saveLocal()">
+          <label class="btn btn-sky" style="margin:0;" title="Upload new PDF to replace current MindMap">☁️ Replace MindMap <input type="file" accept=".pdf" style="display:none;" onchange="replaceMindmap(${i},this.files[0]);this.value=''"></label>
           <button class="btn btn-rose" title="Clear/Delete MindMap Button" onclick="SITE.subjects[${i}].mindmapUrl='';saveLocal();renderPanels()">🗑</button>
         </div>
       </div>
@@ -1009,6 +1010,40 @@ function addFileUrl(i) {
     SITE.subjects[i].originals.push({ name, url, size: 'Link', type: 'pdf' });
   }
   saveLocal(); renderPanels(); toast('Added!');
+}
+
+async function replaceMindmap(i, file) {
+  if (!file) return;
+  const scriptUrl = document.getElementById('sync-url').value.trim() || (SITE.settings && SITE.settings.scriptUrl) || '';
+  const folderId = document.getElementById('drive-fid').value.trim() || (SITE.settings && SITE.settings.driveFolderId) || '';
+  if (!scriptUrl || !folderId) { toast('Set Apps Script URL + Drive Folder ID in Sync tab first!'); return; }
+  const oldUrl = SITE.subjects[i].mindmapUrl || '';
+  const oldMatch = oldUrl.match(/\/file\/d\/([^/]+)/i);
+  toast('Replacing MindMap with ' + file.name + '...');
+  const reader = new FileReader();
+  reader.onload = async () => {
+    try {
+      const res = await fetch(scriptUrl, {
+        method: 'POST',
+        body: JSON.stringify({
+          action: 'uploadDrive', password: ADMIN_PASS, folderId,
+          subfolder: SITE.subjects[i].short_dir || 'uploads',
+          fileName: 'mindmap.pdf', mimeType: 'application/pdf',
+          base64: reader.result.split(',')[1]
+        })
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || 'Upload failed');
+      if (oldMatch && oldMatch[1] && oldMatch[1] !== data.fileId) {
+        fetch(scriptUrl, { method: 'POST', body: JSON.stringify({ action: 'deleteDriveFile', password: ADMIN_PASS, fileId: oldMatch[1] }) }).catch(() => {});
+      }
+      SITE.subjects[i].mindmapUrl = data.url;
+      await saveAll(true);
+      renderPanels();
+      toast('✅ MindMap replaced & synced!');
+    } catch (e) { toast('❌ Replace failed: ' + e.message); }
+  };
+  reader.readAsDataURL(file);
 }
 
 async function uploadBatch(i, files) {

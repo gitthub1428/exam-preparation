@@ -226,6 +226,9 @@ function doPost(e) {
       if (!folderId) return jsonOut({ ok: false, error: "Missing Drive Folder ID" });
       const root = DriveApp.getFolderById(folderId);
       const sub = getOrCreateSubfolder(root, body.subfolder || "uploads");
+      // Smart duplicate replacement: trash existing file with the same name in this subfolder
+      const oldIt = sub.getFilesByName(body.fileName);
+      while (oldIt.hasNext()) oldIt.next().setTrashed(true);
       const bytes = Utilities.base64Decode(body.base64);
       const blob = Utilities.newBlob(bytes, body.mimeType || "application/octet-stream", body.fileName);
       const file = sub.createFile(blob);
