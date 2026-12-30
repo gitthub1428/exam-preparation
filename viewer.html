@@ -2,12 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
 <title>Loading...</title>
 <script src="data.js"></script>
 <style>
 * { box-sizing: border-box; }
-html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; font-family: 'Space Grotesk', 'Segoe UI', system-ui, sans-serif; background: #0B0F19; color: #F8FAFC; }
+html, body { margin: 0; padding: 0; height: 100%; font-family: 'Space Grotesk', 'Segoe UI', system-ui, sans-serif; background: #0B0F19; color: #F8FAFC; }
 .bar {
   height: 50px; background: #141414; border-bottom: 2px solid #BEF264;
   display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 12px;
@@ -19,9 +19,9 @@ html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; font-family:
   font-weight: 800; font-size: 0.78rem; text-decoration: none; cursor: pointer; white-space: nowrap;
 }
 .btn-lime { background: #BEF264; color: #141414; }
-iframe { width: 100%; height: calc(100% - 50px); border: 0; background: #fff; display: block; }
+iframe { width: 100%; height: calc(100dvh - 50px); border: 0; background: #fff; display: block; touch-action: pan-x pan-y pinch-zoom; }
 body.pure-fs .bar { display: none !important; }
-body.pure-fs iframe { height: 100vh !important; width: 100vw !important; }
+body.pure-fs iframe { height: 100dvh !important; width: 100vw !important; }
 </style>
 </head>
 <body>
@@ -35,9 +35,12 @@ body.pure-fs iframe { height: 100vh !important; width: 100vw !important; }
 <script>
 function enterPureFull() {
   document.body.classList.add('pure-fs');
-  const el = document.documentElement;
-  if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
-  else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+  const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+  if (!isTouch) {
+    const el = document.documentElement;
+    if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+    else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+  }
 }
 document.addEventListener('fullscreenchange', () => {
   if (!document.fullscreenElement) document.body.classList.remove('pure-fs');
