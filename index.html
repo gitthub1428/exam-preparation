@@ -260,7 +260,10 @@ function safeUrl(u, title) {
   let s = String(u || '').trim();
   if (!s) return '';
   const dm = s.match(/drive\.google\.com\/file\/d\/([^/]+)/i);
-  if (dm) return 'viewer.html?id=' + encodeURIComponent(dm[1]) + (title ? '&title=' + encodeURIComponent(title) : '');
+  if (dm) {
+    const isHtml = /\.html?$/i.test(title || '');
+    return 'viewer.html?id=' + encodeURIComponent(dm[1]) + (title ? '&title=' + encodeURIComponent(title) : '') + (isHtml ? '&type=html' : '');
+  }
   if (/^(https?:|mailto:|tel:|data:|#|\/|\.\.?\/|[a-z0-9_-]+\/)/i.test(s)) return s;
   return 'https://' + s;
 }

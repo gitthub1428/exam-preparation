@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>PDF Viewer • Last Night</title>
+<title>Viewer • Last Night</title>
+<script src="data.js"></script>
 <style>
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; font-family: 'Space Grotesk', 'Segoe UI', system-ui, sans-serif; background: #0B0F19; color: #F8FAFC; }
@@ -24,21 +25,43 @@ iframe { width: 100%; height: calc(100% - 50px); border: 0; background: #fff; di
 <body>
 <div class="bar">
   <button class="btn" onclick="if(history.length>1)history.back();else location.href='./';">← Back</button>
-  <div id="v-title" class="title">Loading PDF...</div>
+  <div id="v-title" class="title">Loading...</div>
   <a id="v-dl" class="btn btn-lime" href="#" target="_blank" rel="noopener noreferrer">⬇ Download</a>
 </div>
 <iframe id="v-frame" allow="autoplay" allowfullscreen></iframe>
 <script>
 const q = new URLSearchParams(location.search);
 const id = q.get('id') || '';
-const title = q.get('title') || 'Study PDF';
+const title = q.get('title') || 'Study File';
+const ftype = q.get('type') || '';
+const isHtml = ftype === 'html' || /\.html?$/i.test(title);
 document.title = title + ' • Viewer';
 document.getElementById('v-title').textContent = title;
+
 if (id) {
-  document.getElementById('v-frame').src = 'https://drive.google.com/file/d/' + encodeURIComponent(id) + '/preview';
   document.getElementById('v-dl').href = 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(id);
+  const frame = document.getElementById('v-frame');
+  const scriptUrl = (window.DEFAULT_SITE_DATA && window.DEFAULT_SITE_DATA.settings && window.DEFAULT_SITE_DATA.settings.scriptUrl) || '';
+  if (isHtml && scriptUrl) {
+    document.getElementById('v-title').textContent = '⏳ Rendering HTML: ' + title;
+    fetch(scriptUrl + '?getFile=' + encodeURIComponent(id))
+      .then(r => r.json())
+      .then(res => {
+        if (res && res.ok && res.content) {
+          document.getElementById('v-title').textContent = title;
+          frame.srcdoc = res.content;
+        } else {
+          frame.src = 'https://drive.google.com/file/d/' + encodeURIComponent(id) + '/preview';
+        }
+      })
+      .catch(() => {
+        frame.src = 'https://drive.google.com/file/d/' + encodeURIComponent(id) + '/preview';
+      });
+  } else {
+    frame.src = 'https://drive.google.com/file/d/' + encodeURIComponent(id) + '/preview';
+  }
 } else {
-  document.getElementById('v-title').textContent = 'Invalid PDF link';
+  document.getElementById('v-title').textContent = 'Invalid file link';
 }
 </script>
 </body>

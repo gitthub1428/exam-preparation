@@ -172,6 +172,15 @@ function mergeDriveIntoState(state, folders) {
 
 function doGet(e) {
   try {
+    if (e && e.parameter && e.parameter.getFile) {
+      const f = DriveApp.getFileById(String(e.parameter.getFile));
+      return jsonOut({
+        ok: true,
+        name: f.getName(),
+        mime: f.getMimeType(),
+        content: f.getBlob().getDataAsString()
+      });
+    }
     const ss = getSS();
     let stateObj = readStateFromSheet(ss);
     if (!stateObj) return jsonOut({ ok: true, empty: true });
