@@ -220,7 +220,6 @@ input[type="color"] { height: 36px; padding: 2px; cursor: pointer; }
         <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;">
           <label style="display:inline-flex;align-items:center;gap:5px;margin:0;"><input type="checkbox" id="s-hidepin"> Hide Pin Filter ⭐</label>
           <label style="display:inline-flex;align-items:center;gap:5px;margin:0;"><input type="checkbox" id="s-hideshare"> Hide Share 📤</label>
-          <label style="display:inline-flex;align-items:center;gap:5px;margin:0;"><input type="checkbox" id="s-hideadmin"> Hide Admin 🔐 Icon</label>
         </div>
         <button class="btn btn-lime" style="margin-top:10px;" onclick="applySiteForm()">💾 Apply &amp; Save All</button>
       </div>
@@ -505,7 +504,6 @@ function initAll() {
   document.getElementById('s-fscale').value = st.fontScale || 'normal';
   document.getElementById('s-hidepin').checked = !!st.hidePinFilter;
   document.getElementById('s-hideshare').checked = !!st.hideShare;
-  document.getElementById('s-hideadmin').checked = !!st.hideAdminLink;
 
   const gh = JSON.parse(localStorage.getItem(GH_KEY) || '{}');
   document.getElementById('gh-owner').value = gh.owner || 'gitthub1428';
@@ -570,7 +568,6 @@ async function applySiteForm() {
   SITE.settings.fontScale = document.getElementById('s-fscale').value;
   SITE.settings.hidePinFilter = document.getElementById('s-hidepin').checked;
   SITE.settings.hideShare = document.getElementById('s-hideshare').checked;
-  SITE.settings.hideAdminLink = document.getElementById('s-hideadmin').checked;
   const np = document.getElementById('s-newpass').value.trim();
   if (np) {
     const oldPass = ADMIN_PASS;

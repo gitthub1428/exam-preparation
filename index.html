@@ -189,10 +189,6 @@ html[data-theme="dark"] .zbtn-ink { background: #BEF264; color: #141414; border-
   </header>
 
   <main class="subj-grid" id="subj-grid"></main>
-
-  <footer style="margin-top:26px;display:flex;justify-content:center;">
-    <a id="ui-admin-link" href="admin/" style="color:var(--muted);text-decoration:none;font-size:0.9rem;" title="Admin Panel">🔐</a>
-  </footer>
 </div>
 <div id="toast-wrap" class="toast-wrap"></div>
 
@@ -296,7 +292,6 @@ function applySettings() {
   document.getElementById('pin-filter-btn').style.display = st.hidePinFilter ? 'none' : '';
   const shareBtn = document.querySelector('[onclick="shareSite()"]');
   if (shareBtn) shareBtn.style.display = st.hideShare ? 'none' : '';
-  document.getElementById('ui-admin-link').style.display = st.hideAdminLink ? 'none' : '';
 
   const bar = document.getElementById('announce-bar');
   if (st.announcementOn && st.announcementText) {
