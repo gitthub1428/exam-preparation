@@ -79,12 +79,13 @@ function collectDriveFolder(folder, bucket) {
         url: "https://drive.google.com/thumbnail?id=" + id + "&sz=w1600"
       });
     } else {
+      const isHtm = /\.html?$/i.test(name) || mime === "text/html";
       bucket.pdfs.push({
         name: name,
         driveId: id,
-        url: "https://drive.google.com/file/d/" + id + "/preview",
+        url: "https://drive.google.com/file/d/" + id + "/preview" + (isHtm ? "#html" : ""),
         size: formatBytes(f.getSize()),
-        type: "pdf"
+        type: isHtm ? "html" : "pdf"
       });
     }
   }
@@ -243,9 +244,10 @@ function doPost(e) {
       const file = sub.createFile(blob);
       file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
       const fileId = file.getId();
+      const isHtm = /\.html?$/i.test(body.fileName || "") || (body.mimeType || "") === "text/html";
       const viewUrl = (body.mimeType || "").startsWith("image/")
         ? "https://drive.google.com/thumbnail?id=" + fileId + "&sz=w1600"
-        : "https://drive.google.com/file/d/" + fileId + "/preview";
+        : "https://drive.google.com/file/d/" + fileId + "/preview" + (isHtm ? "#html" : "");
       logAudit(ss, "DRIVE_UPLOAD", body.subfolder + "/" + body.fileName);
       return jsonOut({ ok: true, fileId: fileId, url: viewUrl, size: formatBytes(file.getSize()) });
     }

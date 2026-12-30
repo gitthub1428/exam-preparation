@@ -986,7 +986,7 @@ async function replaceMindmap(i, file) {
       if (oldMatch && oldMatch[1] && oldMatch[1] !== data.fileId) {
         fetch(scriptUrl, { method: 'POST', body: JSON.stringify({ action: 'deleteDriveFile', password: ADMIN_PASS, fileId: oldMatch[1] }) }).catch(() => {});
       }
-      SITE.subjects[i].mindmapUrl = data.url;
+      SITE.subjects[i].mindmapUrl = data.url + (/\.html?$/i.test(targetName) ? '#html' : '');
       await saveAll(true);
       renderPanels();
       toast('✅ MindMap replaced with ' + targetName + ' & synced!');
@@ -1027,10 +1027,10 @@ function uploadSingleFile(i, file) {
             SITE.subjects[i].images = SITE.subjects[i].images || [];
             SITE.subjects[i].images.push({ name: file.name, url: data.url, driveId: data.fileId });
           } else if (/^mindmap\./i.test(file.name)) {
-            SITE.subjects[i].mindmapUrl = data.url;
+            SITE.subjects[i].mindmapUrl = data.url + (/\.html?$/i.test(file.name) ? '#html' : '');
           } else {
             SITE.subjects[i].originals = SITE.subjects[i].originals || [];
-            SITE.subjects[i].originals.push({ name: file.name, url: data.url, size: data.size, driveId: data.fileId, type: 'file' });
+            SITE.subjects[i].originals.push({ name: file.name, url: data.url + (/\.html?$/i.test(file.name) ? '#html' : ''), size: data.size, driveId: data.fileId, type: /\.html?$/i.test(file.name) ? 'html' : 'file' });
           }
           saveLocal(); renderPanels(); toast('✅ Uploaded: ' + file.name);
         } catch (e) { toast('❌ Upload failed: ' + e.message); }
@@ -1166,7 +1166,7 @@ async function scanDriveFolder() {
       }
       const f = folders[subName];
       const pdfs = (f.pdfs || []).filter(p => p.name.toLowerCase() !== 'reader.html').map(p => ({
-        ...p, url: p.url.replace(/\/view(\?.*)?$/, '/preview')
+        ...p, url: p.url.replace(/\/view(\?.*)?$/, '/preview') + (/\.html?$/i.test(p.name) && !/#html\b/.test(p.url) ? '#html' : '')
       }));
       const m = pdfs.find(p => /^mindmap\./i.test(p.name));
       if (m) s.mindmapUrl = m.url;
