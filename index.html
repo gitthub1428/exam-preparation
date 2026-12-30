@@ -174,16 +174,16 @@ html[data-theme="dark"] .zbtn-ink { background: #BEF264; color: #141414; border-
   </div>
 
   <header class="topbar">
-    <div class="brand" style="flex-wrap:wrap;">
+    <div class="brand">
       <span class="brand-badge" id="ui-badge"></span>
       <span class="brand-title" id="ui-title"></span>
-      <span style="display:inline-flex;align-items:center;gap:6px;background:var(--bg);border:1.5px solid var(--ink);border-radius:9px;padding:3px 9px;font-weight:900;font-size:0.78rem;">
-        <span id="ui-fbadge" style="background:#141414;color:#BEF264;padding:2px 7px;border-radius:6px;font-size:0.72rem;"></span>
-        <span id="ui-fname"></span>
-        <span id="ui-fsub" style="color:var(--muted);font-weight:700;font-size:0.74rem;"></span>
-      </span>
     </div>
     <div class="top-right">
+      <span style="display:inline-flex;align-items:center;gap:5px;font-weight:800;font-size:0.82rem;color:var(--ink);margin-right:4px;">
+        <span id="ui-fbadge"></span>
+        <span id="ui-fname"></span>
+        <span id="ui-fsub" style="color:var(--muted);font-weight:700;font-size:0.78rem;"></span>
+      </span>
       <button id="pin-filter-btn" class="zbtn" onclick="togglePinFilter()" title="Show Pinned Only">⭐</button>
       <button id="view-btn" class="zbtn" onclick="toggleViewMode()" title="Grid / Compact View">☰</button>
       <button id="sync-btn" class="zbtn" onclick="forceRefreshSheet()" title="Sync Status / Force Refresh"><span id="sync-dot" class="sync-dot"></span>🔄</button>
