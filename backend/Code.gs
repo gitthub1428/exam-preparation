@@ -162,11 +162,9 @@ function mergeDriveIntoState(state, folders) {
       state.subjects.push(subj);
     }
     const f = folders[subName];
-    const g = f.pdfs.find(p => p.name.toLowerCase() === "guide.pdf");
     const m = f.pdfs.find(p => p.name.toLowerCase() === "mindmap.pdf");
-    if (g) subj.guideUrl = g.url;
     if (m) subj.mindmapUrl = m.url;
-    subj.originals = f.pdfs.filter(p => p.name.toLowerCase() !== "guide.pdf" && p.name.toLowerCase() !== "mindmap.pdf");
+    subj.originals = f.pdfs.filter(p => p.name.toLowerCase() !== "mindmap.pdf");
     subj.images = f.images || [];
   });
   return state;
