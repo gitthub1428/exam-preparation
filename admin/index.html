@@ -114,7 +114,8 @@ input[type="color"] { height: 36px; padding: 2px; cursor: pointer; }
         <strong id="admin-nav-title">Last Night CMS</strong>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button id="undo-btn" class="btn" onclick="undoLast()" disabled title="Undo last delete">↩ Undo</button>
+        <button id="undo-btn" class="btn" onclick="undoLast()" disabled title="Undo (Ctrl+Z)">↩ Undo</button>
+        <button id="redo-btn" class="btn" onclick="redoLast()" disabled title="Redo (Ctrl+Y)">↪ Redo</button>
         <button class="btn btn-tan" onclick="forceClearAllCache()" title="Force clear cache for all users">🧹 Clear All Cache</button>
         <button class="btn btn-lime" onclick="saveAll(true)" title="Ctrl+S">💾 Save &amp; Sync Sheet</button>
         <button class="btn btn-sky" onclick="saveLocal();window.open('../','_blank')">👁️ Preview as Student ↗</button>
@@ -303,20 +304,34 @@ let SITE = (function () {
 })();
 
 const UNDO_STACK = [];
+const REDO_STACK = [];
+function updateUndoRedoBtns() {
+  const u = document.getElementById('undo-btn');
+  const r = document.getElementById('redo-btn');
+  if (u) u.disabled = UNDO_STACK.length === 0;
+  if (r) r.disabled = REDO_STACK.length === 0;
+}
 function pushUndo(label) {
   UNDO_STACK.push({ label, data: JSON.stringify(SITE) });
-  if (UNDO_STACK.length > 15) UNDO_STACK.shift();
-  const b = document.getElementById('undo-btn');
-  if (b) b.disabled = false;
+  if (UNDO_STACK.length > 20) UNDO_STACK.shift();
+  REDO_STACK.length = 0;
+  updateUndoRedoBtns();
 }
 function undoLast() {
   if (!UNDO_STACK.length) return;
+  REDO_STACK.push({ label: UNDO_STACK[UNDO_STACK.length - 1].label, data: JSON.stringify(SITE) });
   const item = UNDO_STACK.pop();
   SITE = JSON.parse(item.data);
-  saveLocal(); initAll();
-  const b = document.getElementById('undo-btn');
-  if (b) b.disabled = UNDO_STACK.length === 0;
+  saveLocal(); initAll(); updateUndoRedoBtns();
   toast('↩ Undid: ' + item.label);
+}
+function redoLast() {
+  if (!REDO_STACK.length) return;
+  UNDO_STACK.push({ label: REDO_STACK[REDO_STACK.length - 1].label, data: JSON.stringify(SITE) });
+  const item = REDO_STACK.pop();
+  SITE = JSON.parse(item.data);
+  saveLocal(); initAll(); updateUndoRedoBtns();
+  toast('↪ Redid: ' + item.label);
 }
 
 function toast(msg) {
@@ -336,11 +351,12 @@ function cleanUrl(u) {
 }
 
 document.addEventListener('keydown', e => {
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
-    if (document.getElementById('app').style.display !== 'none') {
-      e.preventDefault();
-      saveAll(true);
-    }
+  if (document.getElementById('app').style.display === 'none') return;
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); saveAll(true); }
+  else if (mod && !e.shiftKey && e.key.toLowerCase() === 'z' && !['INPUT','TEXTAREA'].includes(document.activeElement.tagName)) { e.preventDefault(); undoLast(); }
+  else if ((mod && e.key.toLowerCase() === 'y') || (mod && e.shiftKey && e.key.toLowerCase() === 'z')) {
+    if (!['INPUT','TEXTAREA'].includes(document.activeElement.tagName)) { e.preventDefault(); redoLast(); }
   }
 });
 
@@ -1229,10 +1245,11 @@ function importBackup(input) {
   r.readAsText(f);
 }
 function resetDefault() {
-  if (!confirm('Reset all local edits back to default?')) return;
+  if (!confirm('Reset local edits back to data.js default? (Does NOT delete Google Drive or Sheet data)')) return;
+  pushUndo('Reset Default');
   localStorage.removeItem(STATE_KEY);
   SITE = JSON.parse(JSON.stringify(window.DEFAULT_SITE_DATA));
-  initAll(); toast('Reset to default!');
+  initAll(); toast('↺ Reset local edits to default! (Click ↩ Undo or ⬇ Pull from Sheet to restore)');
 }
 </script>
 </body>
