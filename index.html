@@ -249,6 +249,22 @@ function applySettings() {
   document.getElementById('ui-fname').textContent = st.footerName || 'VEDANT';
   document.getElementById('ui-fsub').textContent = st.footerSub || '• VVP IT SEM-3';
 
+  if (st.lightBg) document.documentElement.style.setProperty('--bg', isDark() ? (st.darkBg || '#0B0F19') : st.lightBg);
+  if (st.darkBg && isDark()) document.documentElement.style.setProperty('--bg', st.darkBg);
+  if (st.accentColor) document.documentElement.style.setProperty('--lime', st.accentColor);
+  const grid = document.getElementById('subj-grid');
+  if (window.innerWidth > 780) {
+    const cols = Number(st.gridCols || 2);
+    grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+  } else {
+    grid.style.gridTemplateColumns = '';
+  }
+  document.getElementById('global-search').style.display = st.hideSearch ? 'none' : '';
+  document.getElementById('pin-filter-btn').style.display = st.hidePinFilter ? 'none' : '';
+  const shareBtn = document.querySelector('[onclick="shareSite()"]');
+  if (shareBtn) shareBtn.style.display = st.hideShare ? 'none' : '';
+  document.getElementById('ui-done-cnt').style.display = st.hideDoneCount ? 'none' : '';
+
   const bar = document.getElementById('announce-bar');
   if (st.announcementOn && st.announcementText) {
     bar.style.display = 'flex';
@@ -308,6 +324,7 @@ function renderCards() {
   document.getElementById('ui-done-cnt').textContent = `${doneCnt}/${totalSubj} Done`;
 
   let list = (SITE.subjects || []).map((s, idx) => ({ s, idx })).filter(({ s }) => {
+    if (s.hidden) return false;
     if (pinFilterOnly && !pins[s.code]) return false;
     if (!q) return true;
     const matchOrig = (s.originals || []).some(o => o.name.toLowerCase().includes(q));
@@ -318,16 +335,22 @@ function renderCards() {
   // Sort pinned subjects to top
   list.sort((a, b) => (pins[b.s.code] ? 1 : 0) - (pins[a.s.code] ? 1 : 0));
 
+  const cardRad = (SITE.settings && SITE.settings.cardRadius) || '15px';
   document.getElementById('subj-grid').innerHTML = list.map(({ s, idx }) => {
     const d = daysLeft(s.exam);
     const fcCount = (SITE.flashcards || []).filter(c => c.code === s.code).length;
     const qCount = (SITE.mcqs || []).filter(m => m.code === s.code).length;
     const cardBg = dark ? (s.darkBg || '#1E293B') : (s.bg || '#FFFFFF');
+    const cardTxt = dark ? (s.darkTextColor || '') : (s.textColor || '');
     const imgs = s.images || [];
     const origs = s.originals || [];
     const isPinned = !!pins[s.code];
     const isDone = !!done[s.code];
-    return `<article class="scard" style="background:${cardBg}">
+    const bc = s.btnConfig || {};
+    const bOn = k => !(bc[k] && bc[k].show === false);
+    const bLbl = (k, def) => (bc[k] && bc[k].label) ? bc[k].label : def;
+    const bSty = k => (bc[k] && bc[k].bg) ? `style="background:${bc[k].bg};color:#141414;"` : '';
+    return `<article class="scard" style="background:${cardBg};${cardTxt ? 'color:' + cardTxt + ';' : ''}border-radius:${cardRad};">
       <div>
         <div class="scard-hdr">
           <span class="scard-code">${s.code}</span>
@@ -341,13 +364,13 @@ function renderCards() {
         <p class="scard-topics">${s.topics || ''}</p>
       </div>
       <div class="btn-grid">
-        ${s.guideUrl ? `<a class="zbtn zbtn-ink" href="${s.guideUrl}" target="_blank" rel="noopener noreferrer">📖 Guide ↗</a>` : ''}
-        ${s.mindmapUrl ? `<a class="zbtn" href="${s.mindmapUrl}" target="_blank" rel="noopener noreferrer">🧠 MindMap ↗</a>` : ''}
-        ${s.readerUrl ? `<a class="zbtn" href="${s.readerUrl}" target="_blank" rel="noopener noreferrer">🎧 Audio ↗</a>` : ''}
-        <button class="zbtn" onclick="openFC(${idx})">🃏 Cards (${fcCount})</button>
-        <button class="zbtn" onclick="openQuiz(${idx})">⚡ Quiz (${qCount})</button>
-        <button class="zbtn" onclick="openOrig(${idx})">📂 Files (${origs.length}${imgs.length ? ' + ' + imgs.length + '🖼️' : ''})</button>
-        ${(s.extraButtons || []).map(b => `<a class="zbtn" style="${b.bg ? 'background:' + b.bg + ';color:#141414;' : ''}" href="${b.url}" target="_blank" rel="noopener noreferrer">${b.label} ↗</a>`).join('')}
+        ${(s.guideUrl && bOn('guide')) ? `<a class="zbtn zbtn-ink" ${bSty('guide')} href="${s.guideUrl}" target="_blank" rel="noopener noreferrer">${bLbl('guide', '📖 Guide')} ↗</a>` : ''}
+        ${(s.mindmapUrl && bOn('mindmap')) ? `<a class="zbtn" ${bSty('mindmap')} href="${s.mindmapUrl}" target="_blank" rel="noopener noreferrer">${bLbl('mindmap', '🧠 MindMap')} ↗</a>` : ''}
+        ${(s.readerUrl && bOn('reader')) ? `<a class="zbtn" ${bSty('reader')} href="${s.readerUrl}" target="_blank" rel="noopener noreferrer">${bLbl('reader', '🎧 Audio')} ↗</a>` : ''}
+        ${bOn('cards') ? `<button class="zbtn" ${bSty('cards')} onclick="openFC(${idx})">${bLbl('cards', '🃏 Cards')} (${fcCount})</button>` : ''}
+        ${bOn('quiz') ? `<button class="zbtn" ${bSty('quiz')} onclick="openQuiz(${idx})">${bLbl('quiz', '⚡ Quiz')} (${qCount})</button>` : ''}
+        ${bOn('files') ? `<button class="zbtn" ${bSty('files')} onclick="openOrig(${idx})">${bLbl('files', '📂 Files')} (${origs.length}${imgs.length ? ' + ' + imgs.length + '🖼️' : ''})</button>` : ''}
+        ${(s.extraButtons || []).filter(b => !b.hidden).map(b => `<a class="zbtn" style="${b.bg ? 'background:' + b.bg + ';' : ''}${b.color ? 'color:' + b.color + ';' : 'color:#141414;'}" href="${b.url}" target="_blank" rel="noopener noreferrer">${b.label} ↗</a>`).join('')}
       </div>
     </article>`;
   }).join('') || '<div class="scard" style="background:var(--card)"><b>No matching subject or file found.</b></div>';

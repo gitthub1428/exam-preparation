@@ -164,6 +164,23 @@ input[type="color"] { height: 36px; padding: 2px; cursor: pointer; }
           <div style="display:flex;align-items:flex-end;"><button class="btn btn-lime" onclick="applySiteForm()">💾 Apply &amp; Save All</button></div>
         </div>
       </div>
+      <div class="card">
+        <h3 style="margin-top:0;">🎛️ Micro-Customization: Colors, Grid &amp; Top/Footer Controls</h3>
+        <div class="g3">
+          <div><label>Light Background</label><input id="s-lightbg" type="color" value="#FAF8F3"></div>
+          <div><label>Dark Background</label><input id="s-darkbg" type="color" value="#0B0F19"></div>
+          <div><label>Accent Color</label><input id="s-accent" type="color" value="#BEF264"></div>
+          <div><label>Desktop Grid Columns</label><select id="s-cols"><option value="2">2 Columns</option><option value="3">3 Columns</option><option value="1">1 Column</option></select></div>
+          <div><label>Card Corner Style</label><select id="s-radius"><option value="15px">Rounded (15px)</option><option value="4px">Sharp (4px)</option><option value="24px">Pill (24px)</option></select></div>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;">
+          <label style="display:inline-flex;align-items:center;gap:5px;margin:0;"><input type="checkbox" id="s-hidesearch"> Hide Search Bar</label>
+          <label style="display:inline-flex;align-items:center;gap:5px;margin:0;"><input type="checkbox" id="s-hidepin"> Hide Pin Filter ⭐</label>
+          <label style="display:inline-flex;align-items:center;gap:5px;margin:0;"><input type="checkbox" id="s-hideshare"> Hide Share 📤</label>
+          <label style="display:inline-flex;align-items:center;gap:5px;margin:0;"><input type="checkbox" id="s-hidedone"> Hide Done Counter</label>
+        </div>
+        <button class="btn btn-lime" style="margin-top:10px;" onclick="applySiteForm()">💾 Apply &amp; Save All</button>
+      </div>
     </div>
 
     <!-- 3. Flashcards -->
@@ -417,6 +434,15 @@ function initAll() {
   document.getElementById('sync-url').value = st.scriptUrl || '';
   document.getElementById('drive-fid').value = st.driveFolderId || '';
   document.getElementById('s-autosync').checked = !!st.autoSyncDrive;
+  document.getElementById('s-lightbg').value = st.lightBg || '#FAF8F3';
+  document.getElementById('s-darkbg').value = st.darkBg || '#0B0F19';
+  document.getElementById('s-accent').value = st.accentColor || '#BEF264';
+  document.getElementById('s-cols').value = String(st.gridCols || '2');
+  document.getElementById('s-radius').value = st.cardRadius || '15px';
+  document.getElementById('s-hidesearch').checked = !!st.hideSearch;
+  document.getElementById('s-hidepin').checked = !!st.hidePinFilter;
+  document.getElementById('s-hideshare').checked = !!st.hideShare;
+  document.getElementById('s-hidedone').checked = !!st.hideDoneCount;
 
   const gh = JSON.parse(localStorage.getItem(GH_KEY) || '{}');
   document.getElementById('gh-owner').value = gh.owner || 'gitthub1428';
@@ -441,6 +467,15 @@ async function applySiteForm() {
   SITE.settings.announcementOn = document.getElementById('s-annon').value === 'true';
   SITE.settings.announcementText = document.getElementById('s-anntxt').value;
   SITE.settings.announcementBg = document.getElementById('s-annbg').value;
+  SITE.settings.lightBg = document.getElementById('s-lightbg').value;
+  SITE.settings.darkBg = document.getElementById('s-darkbg').value;
+  SITE.settings.accentColor = document.getElementById('s-accent').value;
+  SITE.settings.gridCols = document.getElementById('s-cols').value;
+  SITE.settings.cardRadius = document.getElementById('s-radius').value;
+  SITE.settings.hideSearch = document.getElementById('s-hidesearch').checked;
+  SITE.settings.hidePinFilter = document.getElementById('s-hidepin').checked;
+  SITE.settings.hideShare = document.getElementById('s-hideshare').checked;
+  SITE.settings.hideDoneCount = document.getElementById('s-hidedone').checked;
   const np = document.getElementById('s-newpass').value.trim();
   if (np) {
     const oldPass = ADMIN_PASS;
@@ -466,13 +501,53 @@ function setPreset(i, bg, dark) {
   saveLocal(); renderPanels();
 }
 
+function setBtnCfg(si, key, prop, val) {
+  SITE.subjects[si].btnConfig = SITE.subjects[si].btnConfig || {};
+  SITE.subjects[si].btnConfig[key] = SITE.subjects[si].btnConfig[key] || {};
+  SITE.subjects[si].btnConfig[key][prop] = val;
+  saveLocal();
+}
+function resetBtnCfg(si, key) {
+  if (SITE.subjects[si].btnConfig) delete SITE.subjects[si].btnConfig[key];
+  saveLocal(); renderPanels(); toast('Button reset to default!');
+}
+function moveExtraBtn(si, bi, dir) {
+  const arr = SITE.subjects[si].extraButtons || [];
+  const j = bi + dir;
+  if (j < 0 || j >= arr.length) return;
+  [arr[bi], arr[j]] = [arr[j], arr[bi]];
+  saveLocal(); renderPanels();
+}
+function moveOrig(si, fi, dir) {
+  const arr = SITE.subjects[si].originals || [];
+  const j = fi + dir;
+  if (j < 0 || j >= arr.length) return;
+  [arr[fi], arr[j]] = [arr[j], arr[fi]];
+  saveLocal(); renderPanels();
+}
+function moveImg(si, ii, dir) {
+  const arr = SITE.subjects[si].images || [];
+  const j = ii + dir;
+  if (j < 0 || j >= arr.length) return;
+  [arr[ii], arr[j]] = [arr[j], arr[ii]];
+  saveLocal(); renderPanels();
+}
+
+const BUILTIN_BTNS = [
+  ['guide', '📖 Guide'], ['mindmap', '🧠 MindMap'], ['reader', '🎧 Audio'],
+  ['cards', '🃏 Cards'], ['quiz', '⚡ Quiz'], ['files', '📂 Files']
+];
+
 function renderPanels() {
   const el = document.getElementById('panels-list');
-  el.innerHTML = (SITE.subjects || []).map((s, i) => `
-    <div class="card" style="background:${s.bg || '#fff'};margin-bottom:14px;">
+  el.innerHTML = (SITE.subjects || []).map((s, i) => {
+    const bc = s.btnConfig || {};
+    return `
+    <div class="card" style="background:${s.bg || '#fff'};margin-bottom:14px;${s.hidden ? 'opacity:0.6;' : ''}">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-        <strong>#${i + 1} • ${s.code} — ${s.name}</strong>
+        <strong>#${i + 1} • ${esc(s.code)} — ${esc(s.name)} ${s.hidden ? '(HIDDEN)' : ''}</strong>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="btn" onclick="SITE.subjects[${i}].hidden=!SITE.subjects[${i}].hidden;saveLocal();renderPanels()">${s.hidden ? '👁️ Show' : '🙈 Hide'}</button>
           <button class="btn" onclick="movePanel(${i}, -1)">▲</button>
           <button class="btn" onclick="movePanel(${i}, 1)">▼</button>
           <button class="btn btn-sky" onclick="dupPanel(${i})">📋 Duplicate</button>
@@ -486,10 +561,11 @@ function renderPanels() {
         <div><label>Exam ISO Date</label><input type="text" value="${esc(s.exam || '')}" onchange="SITE.subjects[${i}].exam=this.value;saveLocal()"></div>
         <div><label>Exam Label</label><input type="text" value="${esc(s.exam_label || '')}" onchange="SITE.subjects[${i}].exam_label=this.value;saveLocal()"></div>
         <div>
-          <label>Color Presets + Custom</label>
-          <div class="g2">
-            <input type="color" value="${s.bg || '#FFFFFF'}" onchange="SITE.subjects[${i}].bg=this.value;saveLocal();renderPanels()">
-            <input type="color" value="${s.darkBg || '#1E293B'}" onchange="SITE.subjects[${i}].darkBg=this.value;saveLocal()">
+          <label>Card Bg (Light / Dark) + Text Color</label>
+          <div class="g3">
+            <input type="color" title="Light Background" value="${s.bg || '#FFFFFF'}" onchange="SITE.subjects[${i}].bg=this.value;saveLocal();renderPanels()">
+            <input type="color" title="Dark Background" value="${s.darkBg || '#1E293B'}" onchange="SITE.subjects[${i}].darkBg=this.value;saveLocal()">
+            <input type="color" title="Text Color" value="${s.textColor || '#141414'}" onchange="SITE.subjects[${i}].textColor=this.value;saveLocal()">
           </div>
           <div class="sw-row">
             ${COLOR_PRESETS.map(p => `<button class="sw-btn" style="background:${p.bg}" title="${p.label}" onclick="setPreset(${i},'${p.bg}','${p.dark}')"></button>`).join('')}
@@ -498,12 +574,46 @@ function renderPanels() {
       </div>
       <div style="margin-top:8px;"><label>Topics Description</label><input type="text" value="${esc(s.topics || '')}" onchange="SITE.subjects[${i}].topics=this.value;saveLocal()"></div>
       <div class="g3" style="margin-top:8px;">
-        <div><label>Guide PDF URL</label><input type="text" value="${esc(s.guideUrl || '')}" onchange="SITE.subjects[${i}].guideUrl=this.value;saveLocal()"></div>
-        <div><label>MindMap PDF URL</label><input type="text" value="${esc(s.mindmapUrl || '')}" onchange="SITE.subjects[${i}].mindmapUrl=this.value;saveLocal()"></div>
-        <div><label>Audio Reader URL</label><input type="text" value="${esc(s.readerUrl || '')}" onchange="SITE.subjects[${i}].readerUrl=this.value;saveLocal()"></div>
+        <div>
+          <label>Guide PDF URL</label>
+          <div style="display:flex;gap:4px;">
+            <input type="text" value="${esc(s.guideUrl || '')}" onchange="SITE.subjects[${i}].guideUrl=this.value;saveLocal()">
+            <button class="btn btn-rose" title="Clear/Delete Guide Button" onclick="SITE.subjects[${i}].guideUrl='';saveLocal();renderPanels()">🗑</button>
+          </div>
+        </div>
+        <div>
+          <label>MindMap PDF URL</label>
+          <div style="display:flex;gap:4px;">
+            <input type="text" value="${esc(s.mindmapUrl || '')}" onchange="SITE.subjects[${i}].mindmapUrl=this.value;saveLocal()">
+            <button class="btn btn-rose" title="Clear/Delete MindMap Button" onclick="SITE.subjects[${i}].mindmapUrl='';saveLocal();renderPanels()">🗑</button>
+          </div>
+        </div>
+        <div>
+          <label>Audio Reader URL</label>
+          <div style="display:flex;gap:4px;">
+            <input type="text" value="${esc(s.readerUrl || '')}" onchange="SITE.subjects[${i}].readerUrl=this.value;saveLocal()">
+            <button class="btn btn-rose" title="Clear/Delete Audio Button" onclick="SITE.subjects[${i}].readerUrl='';saveLocal();renderPanels()">🗑</button>
+          </div>
+        </div>
       </div>
 
       <details style="margin-top:10px;background:#fff;border:1.5px solid #141414;border-radius:9px;padding:10px;">
+        <summary style="cursor:pointer;font-weight:800;">🎛️ Customize Built-in Buttons (Show/Hide, Rename, Color)</summary>
+        <div style="margin-top:8px;">
+          ${BUILTIN_BTNS.map(([key, def]) => {
+            const cfg = bc[key] || {};
+            const isShown = cfg.show !== false;
+            return `<div class="row-item">
+              <label style="display:inline-flex;align-items:center;gap:5px;margin:0;min-width:95px;"><input type="checkbox" ${isShown ? 'checked' : ''} onchange="setBtnCfg(${i},'${key}','show',this.checked)"> Show</label>
+              <input type="text" style="flex:1;min-width:130px;" value="${esc(cfg.label || def)}" onchange="setBtnCfg(${i},'${key}','label',this.value)">
+              <input type="color" style="width:48px;" value="${cfg.bg || '#FFFFFF'}" onchange="setBtnCfg(${i},'${key}','bg',this.value)">
+              <button class="btn" onclick="resetBtnCfg(${i},'${key}')">↺ Reset</button>
+            </div>`;
+          }).join('')}
+        </div>
+      </details>
+
+      <details style="margin-top:8px;background:#fff;border:1.5px solid #141414;border-radius:9px;padding:10px;">
         <summary style="cursor:pointer;font-weight:800;">🔘 Custom Sub-Buttons (${(s.extraButtons||[]).length})</summary>
         <div style="margin-top:10px;">
           <div class="g3">
@@ -519,9 +629,13 @@ function renderPanels() {
           <div style="margin-top:8px;">
             ${(s.extraButtons || []).map((b, bi) => `
               <div class="row-item">
-                <input type="text" style="flex:1;min-width:120px;" value="${esc(b.label)}" onchange="SITE.subjects[${i}].extraButtons[${bi}].label=this.value;saveLocal()">
-                <input type="text" style="flex:2;min-width:160px;" value="${esc(b.url)}" onchange="SITE.subjects[${i}].extraButtons[${bi}].url=this.value;saveLocal()">
-                <input type="color" style="width:48px;" value="${b.bg || '#FEF08A'}" onchange="SITE.subjects[${i}].extraButtons[${bi}].bg=this.value;saveLocal()">
+                <label style="display:inline-flex;align-items:center;gap:4px;margin:0;"><input type="checkbox" ${!b.hidden ? 'checked' : ''} onchange="SITE.subjects[${i}].extraButtons[${bi}].hidden=!this.checked;saveLocal()"> Show</label>
+                <input type="text" style="flex:1;min-width:110px;" value="${esc(b.label)}" onchange="SITE.subjects[${i}].extraButtons[${bi}].label=this.value;saveLocal()">
+                <input type="text" style="flex:2;min-width:150px;" value="${esc(b.url)}" onchange="SITE.subjects[${i}].extraButtons[${bi}].url=this.value;saveLocal()">
+                <input type="color" title="Bg Color" style="width:44px;" value="${b.bg || '#FEF08A'}" onchange="SITE.subjects[${i}].extraButtons[${bi}].bg=this.value;saveLocal()">
+                <input type="color" title="Text Color" style="width:44px;" value="${b.color || '#141414'}" onchange="SITE.subjects[${i}].extraButtons[${bi}].color=this.value;saveLocal()">
+                <button class="btn" onclick="moveExtraBtn(${i},${bi},-1)">▲</button>
+                <button class="btn" onclick="moveExtraBtn(${i},${bi},1)">▼</button>
                 <button class="btn btn-rose" onclick="SITE.subjects[${i}].extraButtons.splice(${bi},1);saveLocal();renderPanels()">🗑</button>
               </div>
             `).join('')}
@@ -549,24 +663,31 @@ function renderPanels() {
           <div style="margin-top:10px;">
             ${(s.originals || []).map((o, fi) => `
               <div class="row-item">
-                <input type="text" style="flex:2;min-width:160px;" value="${esc(o.name)}" onchange="renameOrig(${i},${fi},this.value)">
-                <input type="text" style="flex:2;min-width:160px;" value="${esc(o.url)}" onchange="SITE.subjects[${i}].originals[${fi}].url=this.value;saveLocal()">
-                <button class="btn btn-rose" onclick="deleteOrig(${i},${fi})">🗑</button>
+                <input type="text" style="flex:2;min-width:140px;" value="${esc(o.name)}" onchange="renameOrig(${i},${fi},this.value)">
+                <input type="text" style="flex:2;min-width:140px;" value="${esc(o.url)}" onchange="SITE.subjects[${i}].originals[${fi}].url=this.value;saveLocal()">
+                <input type="text" style="width:78px;" value="${esc(o.size || 'PDF')}" title="Size/Tag" onchange="SITE.subjects[${i}].originals[${fi}].size=this.value;saveLocal()">
+                <a class="btn btn-sky" href="${esc(o.url)}" target="_blank" rel="noopener noreferrer">↗</a>
+                <button class="btn" onclick="moveOrig(${i},${fi},-1)">▲</button>
+                <button class="btn" onclick="moveOrig(${i},${fi},1)">▼</button>
+                <button class="btn btn-rose" title="Delete this PDF" onclick="deleteOrig(${i},${fi})">🗑</button>
               </div>
             `).join('')}
             ${(s.images || []).map((im, ii) => `
               <div class="row-item" style="background:var(--sky);">
                 <span>🖼️</span>
-                <input type="text" style="flex:2;min-width:160px;" value="${esc(im.name)}" onchange="renameImg(${i},${ii},this.value)">
-                <input type="text" style="flex:2;min-width:160px;" value="${esc(im.url)}" onchange="SITE.subjects[${i}].images[${ii}].url=this.value;saveLocal()">
-                <button class="btn btn-rose" onclick="deleteImg(${i},${ii})">🗑</button>
+                <input type="text" style="flex:2;min-width:140px;" value="${esc(im.name)}" onchange="renameImg(${i},${ii},this.value)">
+                <input type="text" style="flex:2;min-width:140px;" value="${esc(im.url)}" onchange="SITE.subjects[${i}].images[${ii}].url=this.value;saveLocal()">
+                <a class="btn" href="${esc(im.url)}" target="_blank" rel="noopener noreferrer">↗</a>
+                <button class="btn" onclick="moveImg(${i},${ii},-1)">▲</button>
+                <button class="btn" onclick="moveImg(${i},${ii},1)">▼</button>
+                <button class="btn btn-rose" title="Delete this Image" onclick="deleteImg(${i},${ii})">🗑</button>
               </div>
             `).join('')}
           </div>
         </div>
       </details>
-    </div>
-  `).join('');
+    </div>`;
+  }).join('');
 }
 
 function esc(v) {
@@ -861,9 +982,14 @@ function renderFCAdmin() {
   const f = document.getElementById('fc-filter').value;
   const list = (SITE.flashcards || []).map((c, idx) => ({ c, idx })).filter(({ c }) => f === 'ALL' || c.code === f);
   document.getElementById('fc-list').innerHTML = list.slice(0, 60).map(({ c, idx }) => `
-    <div class="row-item">
-      <div style="flex:1;min-width:220px;"><b>[${c.code}] ${c.q}</b><div style="font-size:0.8rem;">${c.a.slice(0, 120)}...</div></div>
-      <button class="btn btn-rose" onclick="SITE.flashcards.splice(${idx},1);saveLocal();renderFCAdmin()">🗑</button>
+    <div class="row-item" style="flex-direction:column;align-items:stretch;">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+        <b style="min-width:90px;">[${esc(c.code)}]</b>
+        <input type="text" style="flex:1;min-width:120px;" value="${esc(c.tag || '')}" placeholder="Tag" onchange="SITE.flashcards[${idx}].tag=this.value;saveLocal()">
+        <input type="text" style="flex:2;min-width:180px;" value="${esc(c.q)}" placeholder="Question" onchange="SITE.flashcards[${idx}].q=this.value;saveLocal()">
+        <button class="btn btn-rose" onclick="SITE.flashcards.splice(${idx},1);saveLocal();renderFCAdmin()">🗑</button>
+      </div>
+      <textarea rows="2" onchange="SITE.flashcards[${idx}].a=this.value;saveLocal()">${esc(c.a)}</textarea>
     </div>
   `).join('');
 }
@@ -883,9 +1009,19 @@ function renderMCQAdmin() {
   const f = document.getElementById('q-filter').value;
   const list = (SITE.mcqs || []).map((m, idx) => ({ m, idx })).filter(({ m }) => f === 'ALL' || m.code === f);
   document.getElementById('q-list').innerHTML = list.map(({ m, idx }) => `
-    <div class="row-item">
-      <div style="flex:1;min-width:220px;"><b>[${m.code}] ${m.q}</b><div style="font-size:0.8rem;">Ans: ${m.opts[m.ans]}</div></div>
-      <button class="btn btn-rose" onclick="SITE.mcqs.splice(${idx},1);saveLocal();renderMCQAdmin()">🗑</button>
+    <div class="row-item" style="flex-direction:column;align-items:stretch;">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+        <b style="min-width:90px;">[${esc(m.code)}]</b>
+        <input type="text" style="flex:2;min-width:200px;" value="${esc(m.q)}" placeholder="Question" onchange="SITE.mcqs[${idx}].q=this.value;saveLocal()">
+        <select style="width:110px;" onchange="SITE.mcqs[${idx}].ans=parseInt(this.value,10);saveLocal()">
+          ${[0,1,2,3].map(oi => `<option value="${oi}" ${m.ans === oi ? 'selected' : ''}>Opt ${oi + 1}</option>`).join('')}
+        </select>
+        <button class="btn btn-rose" onclick="SITE.mcqs.splice(${idx},1);saveLocal();renderMCQAdmin()">🗑</button>
+      </div>
+      <div class="g2">
+        ${[0,1,2,3].map(oi => `<input type="text" value="${esc((m.opts || [])[oi] || '')}" placeholder="Option ${oi + 1}" onchange="SITE.mcqs[${idx}].opts[${oi}]=this.value;saveLocal()">`).join('')}
+      </div>
+      <input type="text" value="${esc(m.exp || '')}" placeholder="Explanation" onchange="SITE.mcqs[${idx}].exp=this.value;saveLocal()">
     </div>
   `).join('');
 }
