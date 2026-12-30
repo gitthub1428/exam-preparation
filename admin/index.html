@@ -127,8 +127,6 @@ input[type="color"] { height: 36px; padding: 2px; cursor: pointer; }
     <div class="tabs">
       <button class="tab active" onclick="tab('t-panels', this)">📚 Panels &amp; Files</button>
       <button class="tab" onclick="tab('t-site', this)">🎨 Site, Notice &amp; Theme</button>
-      <button class="tab" onclick="tab('t-fc', this)">🃏 Flashcards</button>
-      <button class="tab" onclick="tab('t-mcq', this)">⚡ MCQs</button>
       <button class="tab" onclick="tab('t-sync', this)">☁️ Google Sheet &amp; Drive</button>
     </div>
 
@@ -495,7 +493,7 @@ function renderWizard() {
       ${hasFid ? '✅ Drive Folder Set' : '⬜ 2. Paste Drive Folder ID'} •
       ${hasDrive ? '✅ Drive Files Synced' : '⬜ 3. Click Scan Drive Folder'}
     </div>
-    <button class="btn btn-ink" onclick="tab('t-sync', document.querySelectorAll('.tab')[4])">⚙️ Open Setup</button>
+    <button class="btn btn-ink" onclick="tab('t-sync', document.querySelectorAll('.tab')[2])">⚙️ Open Setup</button>
   `;
 }
 
@@ -599,8 +597,6 @@ function renderStats() {
     <span class="stat-pill">📚 ${subs.length} Panels</span>
     <span class="stat-pill">📄 ${pdfs} PDFs</span>
     <span class="stat-pill">🖼️ ${imgs} Images</span>
-    <span class="stat-pill">🃏 ${(SITE.flashcards || []).length} Cards</span>
-    <span class="stat-pill">⚡ ${(SITE.mcqs || []).length} MCQs</span>
     ${miss ? `<span class="stat-pill" style="background:#FEF08A;">⚠️ ${miss} Empty Panels</span>` : ''}
   `;
   const badge = document.getElementById('autosync-badge');
@@ -743,7 +739,7 @@ function renderPanels() {
         </div>
       </div>
       <div style="margin-top:8px;"><label>Topics Description</label><input type="text" value="${esc(s.topics || '')}" onchange="SITE.subjects[${i}].topics=this.value;saveLocal()"></div>
-      <div class="g3" style="margin-top:8px;">
+      <div class="g2" style="margin-top:8px;">
         <div>
           <label>Guide PDF URL</label>
           <div style="display:flex;gap:4px;">
@@ -756,13 +752,6 @@ function renderPanels() {
           <div style="display:flex;gap:4px;">
             <input type="text" value="${esc(s.mindmapUrl || '')}" onchange="SITE.subjects[${i}].mindmapUrl=this.value;saveLocal()">
             <button class="btn btn-rose" title="Clear/Delete MindMap Button" onclick="SITE.subjects[${i}].mindmapUrl='';saveLocal();renderPanels()">🗑</button>
-          </div>
-        </div>
-        <div>
-          <label>Audio Reader URL</label>
-          <div style="display:flex;gap:4px;">
-            <input type="text" value="${esc(s.readerUrl || '')}" onchange="SITE.subjects[${i}].readerUrl=this.value;saveLocal()">
-            <button class="btn btn-rose" title="Clear/Delete Audio Button" onclick="SITE.subjects[${i}].readerUrl='';saveLocal();renderPanels()">🗑</button>
           </div>
         </div>
       </div>
