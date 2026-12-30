@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Viewer • Last Night</title>
+<title>Loading...</title>
 <script src="data.js"></script>
 <style>
 * { box-sizing: border-box; }
@@ -23,7 +23,7 @@ iframe { width: 100%; height: calc(100% - 50px); border: 0; background: #fff; di
 </style>
 </head>
 <body>
-<div class="bar">
+<div id="v-bar" class="bar">
   <button class="btn" onclick="if(history.length>1)history.back();else location.href='./';">← Back</button>
   <div id="v-title" class="title">Loading...</div>
   <a id="v-dl" class="btn btn-lime" href="#" target="_blank" rel="noopener noreferrer">⬇ Download</a>
@@ -35,7 +35,7 @@ const id = q.get('id') || '';
 const title = q.get('title') || 'Study File';
 const ftype = q.get('type') || '';
 const isHtml = ftype === 'html' || /\.html?$/i.test(title);
-document.title = title + ' • Viewer';
+document.title = title;
 document.getElementById('v-title').textContent = title;
 
 if (id) {
@@ -43,19 +43,22 @@ if (id) {
   const frame = document.getElementById('v-frame');
   const scriptUrl = (window.DEFAULT_SITE_DATA && window.DEFAULT_SITE_DATA.settings && window.DEFAULT_SITE_DATA.settings.scriptUrl) || '';
   if (isHtml && scriptUrl) {
-    document.getElementById('v-title').textContent = '⏳ Rendering HTML: ' + title;
+    document.getElementById('v-bar').style.display = 'none';
+    frame.style.display = 'none';
+    document.body.innerHTML = '<div style="display:flex;height:100vh;align-items:center;justify-content:center;font-weight:800;">⚡ Opening ' + title.replace(/</g,'&lt;') + '...</div>';
     fetch(scriptUrl + '?getFile=' + encodeURIComponent(id))
       .then(r => r.json())
       .then(res => {
         if (res && res.ok && res.content) {
-          document.getElementById('v-title').textContent = title;
-          frame.srcdoc = res.content;
+          document.open();
+          document.write(res.content);
+          document.close();
         } else {
-          frame.src = 'https://drive.google.com/file/d/' + encodeURIComponent(id) + '/preview';
+          location.replace('https://drive.google.com/file/d/' + encodeURIComponent(id) + '/preview');
         }
       })
       .catch(() => {
-        frame.src = 'https://drive.google.com/file/d/' + encodeURIComponent(id) + '/preview';
+        location.replace('https://drive.google.com/file/d/' + encodeURIComponent(id) + '/preview');
       });
   } else {
     frame.src = 'https://drive.google.com/file/d/' + encodeURIComponent(id) + '/preview';
