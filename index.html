@@ -174,12 +174,16 @@ html[data-theme="dark"] .zbtn-ink { background: #BEF264; color: #141414; border-
   </div>
 
   <header class="topbar">
-    <div class="brand">
+    <div class="brand" style="flex-wrap:wrap;">
       <span class="brand-badge" id="ui-badge"></span>
       <span class="brand-title" id="ui-title"></span>
+      <span style="display:inline-flex;align-items:center;gap:6px;background:var(--bg);border:1.5px solid var(--ink);border-radius:9px;padding:3px 9px;font-weight:900;font-size:0.78rem;">
+        <span id="ui-fbadge" style="background:#141414;color:#BEF264;padding:2px 7px;border-radius:6px;font-size:0.72rem;"></span>
+        <span id="ui-fname"></span>
+        <span id="ui-fsub" style="color:var(--muted);font-weight:700;font-size:0.74rem;"></span>
+      </span>
     </div>
     <div class="top-right">
-      <input id="global-search" class="search-box" type="text" oninput="renderCards()">
       <button id="pin-filter-btn" class="zbtn" onclick="togglePinFilter()" title="Show Pinned Only">⭐</button>
       <button id="view-btn" class="zbtn" onclick="toggleViewMode()" title="Grid / Compact View">☰</button>
       <button id="sync-btn" class="zbtn" onclick="forceRefreshSheet()" title="Sync Status / Force Refresh"><span id="sync-dot" class="sync-dot"></span>🔄</button>
@@ -192,9 +196,6 @@ html[data-theme="dark"] .zbtn-ink { background: #BEF264; color: #141414; border-
 
   <footer style="margin-top:26px;display:flex;justify-content:center;">
     <div class="footer-pill">
-      <span id="ui-fbadge" style="background:#141414;color:#BEF264;padding:3px 9px;border-radius:7px;font-size:0.78rem;"></span>
-      <span id="ui-fname"></span>
-      <span id="ui-fsub" style="color:var(--muted);font-weight:700;font-size:0.8rem;"></span>
       <span id="ui-done-cnt" style="background:var(--sky);color:#141414;padding:2px 8px;border-radius:999px;font-size:0.75rem;border:1.5px solid #141414;">0/6 Done</span>
       <a id="ui-admin-link" href="admin/" style="color:var(--muted);text-decoration:none;font-size:0.85rem;margin-left:2px;" title="Admin Panel">🔐</a>
     </div>
@@ -305,7 +306,6 @@ function applySettings() {
     window._mfUrl = URL.createObjectURL(new Blob([JSON.stringify(mf)], { type: 'application/manifest+json' }));
     document.getElementById('dyn-manifest').href = window._mfUrl;
   } catch (e) {}
-  document.getElementById('global-search').placeholder = st.searchPlaceholder || '🔍 Search subject or PDF...';
   document.getElementById('ui-fbadge').textContent = st.footerBadge !== undefined ? st.footerBadge : '⚡ MADE BY';
   document.getElementById('ui-fname').textContent = st.footerName !== undefined ? st.footerName : 'VEDANT';
   const fsubEl = document.getElementById('ui-fsub');
@@ -330,7 +330,6 @@ function applySettings() {
   } else {
     grid.style.gridTemplateColumns = '';
   }
-  document.getElementById('global-search').style.display = st.hideSearch ? 'none' : '';
   document.getElementById('pin-filter-btn').style.display = st.hidePinFilter ? 'none' : '';
   const shareBtn = document.querySelector('[onclick="shareSite()"]');
   if (shareBtn) shareBtn.style.display = st.hideShare ? 'none' : '';
@@ -390,7 +389,6 @@ function daysLeft(iso) {
 
 function renderCards() {
   applySettings();
-  const q = (document.getElementById('global-search').value || '').trim().toLowerCase();
   const dark = isDark();
   const pins = getPins();
   const done = getDone();
@@ -402,10 +400,7 @@ function renderCards() {
   let list = (SITE.subjects || []).map((s, idx) => ({ s, idx })).filter(({ s }) => {
     if (s.hidden) return false;
     if (pinFilterOnly && !pins[s.code]) return false;
-    if (!q) return true;
-    const matchOrig = (s.originals || []).some(o => o.name.toLowerCase().includes(q));
-    const matchImg = (s.images || []).some(im => im.name.toLowerCase().includes(q));
-    return (s.name || '').toLowerCase().includes(q) || (s.code || '').toLowerCase().includes(q) || (s.topics || '').toLowerCase().includes(q) || matchOrig || matchImg;
+    return true;
   });
 
   // Sort pinned subjects to top
@@ -514,7 +509,7 @@ function viewImg(si, ii) {
   openModal(`🖼️ ${im.name} (${idx + 1}/${imgs.length})`, s.bg, s.darkBg, html);
 }
 
-// Keyboard shortcuts: '/' search, 'Esc' close, 'T' theme, arrows lightbox
+// Keyboard shortcuts: 'Esc' close, 'T' theme, arrows lightbox
 document.addEventListener('keydown', e => {
   const tag = document.activeElement.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA') {
@@ -522,8 +517,7 @@ document.addEventListener('keydown', e => {
     return;
   }
   const modalOpen = document.getElementById('modal').classList.contains('open');
-  if (e.key === '/') { e.preventDefault(); document.getElementById('global-search').focus(); }
-  else if (e.key === 'Escape') closeModal();
+  if (e.key === 'Escape') closeModal();
   else if (e.key.toLowerCase() === 't' && !modalOpen) toggleTheme();
   else if (modalOpen && activeLightbox) {
     if (e.key === 'ArrowLeft') viewImg(activeLightbox.si, activeLightbox.ii - 1);

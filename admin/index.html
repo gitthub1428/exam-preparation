@@ -196,7 +196,6 @@ input[type="color"] { height: 36px; padding: 2px; cursor: pointer; }
           <div><label>Site Title</label><input id="s-title" type="text"></div>
           <div><label>Browser Tab Title</label><input id="s-pagetitle" type="text" placeholder="Last Night"></div>
           <div><label>Favicon Emoji</label><input id="s-fav" type="text" placeholder="⚡"></div>
-          <div><label>Search Placeholder</label><input id="s-search" type="text"></div>
           <div><label>Footer Badge</label><input id="s-fbadge" type="text"></div>
           <div><label>Footer Name</label><input id="s-fname" type="text"></div>
           <div><label>Footer Subtext</label><input id="s-fsub" type="text"></div>
@@ -219,7 +218,6 @@ input[type="color"] { height: 36px; padding: 2px; cursor: pointer; }
           <div><label>Font Size Scale</label><select id="s-fscale"><option value="normal">Normal</option><option value="compact">Compact</option><option value="large">Large</option></select></div>
         </div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;">
-          <label style="display:inline-flex;align-items:center;gap:5px;margin:0;"><input type="checkbox" id="s-hidesearch"> Hide Search Bar</label>
           <label style="display:inline-flex;align-items:center;gap:5px;margin:0;"><input type="checkbox" id="s-hidepin"> Hide Pin Filter ⭐</label>
           <label style="display:inline-flex;align-items:center;gap:5px;margin:0;"><input type="checkbox" id="s-hideshare"> Hide Share 📤</label>
           <label style="display:inline-flex;align-items:center;gap:5px;margin:0;"><input type="checkbox" id="s-hidedone"> Hide Done Counter</label>
@@ -485,7 +483,6 @@ function initAll() {
   if (nt) nt.textContent = navTitle;
   document.getElementById('s-badge').value = st.badge || '';
   document.getElementById('s-title').value = st.title || '';
-  document.getElementById('s-search').value = st.searchPlaceholder || '';
   document.getElementById('s-fbadge').value = st.footerBadge || '';
   document.getElementById('s-fname').value = st.footerName || '';
   document.getElementById('s-fsub').value = st.footerSub || '';
@@ -507,7 +504,6 @@ function initAll() {
   document.getElementById('s-bw').value = st.cardBorderWidth || '2px';
   document.getElementById('s-shadow').value = st.cardShadow || 'brutal';
   document.getElementById('s-fscale').value = st.fontScale || 'normal';
-  document.getElementById('s-hidesearch').checked = !!st.hideSearch;
   document.getElementById('s-hidepin').checked = !!st.hidePinFilter;
   document.getElementById('s-hideshare').checked = !!st.hideShare;
   document.getElementById('s-hidedone').checked = !!st.hideDoneCount;
@@ -558,7 +554,6 @@ async function applySiteForm() {
   if (nt) nt.textContent = (SITE.settings.title || 'Last Night') + ' CMS';
   SITE.settings.pageTitle = document.getElementById('s-pagetitle').value;
   SITE.settings.faviconEmoji = document.getElementById('s-fav').value;
-  SITE.settings.searchPlaceholder = document.getElementById('s-search').value;
   SITE.settings.footerBadge = document.getElementById('s-fbadge').value;
   SITE.settings.footerName = document.getElementById('s-fname').value;
   SITE.settings.footerSub = document.getElementById('s-fsub').value;
@@ -575,7 +570,6 @@ async function applySiteForm() {
   SITE.settings.cardBorderWidth = document.getElementById('s-bw').value;
   SITE.settings.cardShadow = document.getElementById('s-shadow').value;
   SITE.settings.fontScale = document.getElementById('s-fscale').value;
-  SITE.settings.hideSearch = document.getElementById('s-hidesearch').checked;
   SITE.settings.hidePinFilter = document.getElementById('s-hidepin').checked;
   SITE.settings.hideShare = document.getElementById('s-hideshare').checked;
   SITE.settings.hideDoneCount = document.getElementById('s-hidedone').checked;
