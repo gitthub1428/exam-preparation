@@ -115,6 +115,7 @@ input[type="color"] { height: 36px; padding: 2px; cursor: pointer; }
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <button id="undo-btn" class="btn" onclick="undoLast()" disabled title="Undo last delete">↩ Undo</button>
+        <button class="btn btn-tan" onclick="forceClearAllCache()" title="Force clear cache for all users">🧹 Clear All Cache</button>
         <button class="btn btn-lime" onclick="saveAll(true)" title="Ctrl+S">💾 Save &amp; Sync Sheet</button>
         <button class="btn btn-sky" onclick="saveLocal();window.open('../','_blank')">👁️ Preview as Student ↗</button>
         <button class="btn btn-rose" onclick="logout()">Lock</button>
@@ -143,13 +144,9 @@ input[type="color"] { height: 36px; padding: 2px; cursor: pointer; }
         </div>
         <div id="new-sem-box" style="display:none;background:#fff;border:2px solid #141414;border-radius:10px;padding:12px;margin-bottom:10px;">
           <b>🧹 1-Click New Semester Switch (Auto-backs up current semester first!)</b>
-          <div class="g3" style="margin-top:8px;">
+          <div class="g2" style="margin-top:8px;">
             <div><label>New Semester Badge</label><input id="ns-badge" type="text" placeholder="e.g. BE IT • SEM 4"></div>
-            <div><label>New Page Title</label><input id="ns-title" type="text" placeholder="e.g. BE IT SEM-4 • Study Zine"></div>
-            <div style="display:flex;align-items:flex-end;gap:8px;">
-              <label style="display:inline-flex;align-items:center;gap:4px;margin:0;"><input type="checkbox" id="ns-fc" checked> Clear Cards</label>
-              <label style="display:inline-flex;align-items:center;gap:4px;margin:0;"><input type="checkbox" id="ns-mcq" checked> Clear MCQs</label>
-            </div>
+            <div><label>New Page Title</label><input id="ns-title" type="text" placeholder="e.g. BE IT SEM-4 • Last Night"></div>
           </div>
           <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;">
             <button class="btn btn-rose" onclick="runNewSemester()">⚡ Backup, Clear All Panels &amp; Ready for Folder Drop</button>
@@ -231,81 +228,7 @@ input[type="color"] { height: 36px; padding: 2px; cursor: pointer; }
       </div>
     </div>
 
-    <!-- 3. Flashcards -->
-    <div id="t-fc" class="panel">
-      <div class="g2">
-        <div class="card">
-          <h3 style="margin-top:0;">Add Single Flashcard</h3>
-          <div class="g2">
-            <div><label>Subject</label><select id="fc-add-subj"></select></div>
-            <div><label>Tag</label><input id="fc-add-tag" type="text" value="Concept Card"></div>
-          </div>
-          <div style="margin-top:8px;"><label>Question / Front</label><input id="fc-add-q" type="text" placeholder="e.g. What is Article 32?"></div>
-          <div style="margin-top:8px;"><label>Answer / Back</label><textarea id="fc-add-a" rows="3" placeholder="Answer..."></textarea></div>
-          <button class="btn btn-lime" style="margin-top:10px;" onclick="addFC()">+ Add Flashcard</button>
-        </div>
-        <div class="card">
-          <h3 style="margin-top:0;">⚡ Bulk Import Flashcards</h3>
-          <label>Subject</label><select id="fc-bulk-subj"></select>
-          <label style="margin-top:8px;">Paste lines as <code>Question | Answer</code></label>
-          <textarea id="fc-bulk-txt" rows="5" placeholder="Art 14 | Equality before law&#10;Art 21 | Right to Life &amp; Liberty"></textarea>
-          <button class="btn btn-sky" style="margin-top:10px;" onclick="bulkAddFC()">⚡ Import All Lines</button>
-        </div>
-      </div>
-      <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-          <h3 style="margin:0;">Manage Flashcards</h3>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-            <select id="fc-filter" style="width:190px;" onchange="renderFCAdmin()"></select>
-            <button class="btn" onclick="selectAllFC(true)">☑️ All</button>
-            <button class="btn btn-rose" onclick="delSelectedFC()">🗑 Delete Selected</button>
-          </div>
-        </div>
-        <div id="fc-list"></div>
-      </div>
-    </div>
-
-    <!-- 4. MCQs -->
-    <div id="t-mcq" class="panel">
-      <div class="g2">
-        <div class="card">
-          <h3 style="margin-top:0;">Add Single MCQ</h3>
-          <div class="g2">
-            <div><label>Subject</label><select id="q-add-subj"></select></div>
-            <div><label>Correct Option (1–4)</label><select id="q-add-ans"><option value="0">Option 1</option><option value="1">Option 2</option><option value="2">Option 3</option><option value="3">Option 4</option></select></div>
-          </div>
-          <div style="margin-top:8px;"><label>Question</label><input id="q-add-q" type="text"></div>
-          <div class="g2" style="margin-top:8px;">
-            <div><label>Option 1</label><input id="q-o0" type="text"></div>
-            <div><label>Option 2</label><input id="q-o1" type="text"></div>
-            <div><label>Option 3</label><input id="q-o2" type="text"></div>
-            <div><label>Option 4</label><input id="q-o3" type="text"></div>
-          </div>
-          <div style="margin-top:8px;"><label>Explanation</label><input id="q-add-exp" type="text"></div>
-          <button class="btn btn-lime" style="margin-top:10px;" onclick="addMCQ()">+ Add MCQ</button>
-        </div>
-        <div class="card">
-          <h3 style="margin-top:0;">⚡ Bulk Import MCQs</h3>
-          <label>Subject</label><select id="q-bulk-subj"></select>
-          <label style="margin-top:8px;">Paste lines as <code>Question | Opt1 | Opt2 | Opt3 | Opt4 | Ans(1-4) | Explanation</code></label>
-          <textarea id="q-bulk-txt" rows="6" placeholder="What is DBMS? | Database Mgmt System | File | OS | Compiler | 1 | Full form of DBMS"></textarea>
-          <button class="btn btn-sky" style="margin-top:10px;" onclick="bulkAddMCQ()">⚡ Import All MCQs</button>
-        </div>
-      </div>
-      <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-          <h3 style="margin:0;">Manage MCQs</h3>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-            <select id="q-filter" style="width:190px;" onchange="renderMCQAdmin()"></select>
-            <button class="btn" onclick="selectAllMCQ(true)">☑️ All</button>
-            <button class="btn btn-rose" onclick="delSelectedMCQ()">🗑 Delete Selected</button>
-          </div>
-        </div>
-        <div id="q-list"></div>
-      </div>
-    </div>
-
-    <!-- 5. Sync & Drive -->
+    <!-- 3. Sync & Drive -->
     <div id="t-sync" class="panel">
       <div class="card">
         <h3 style="margin-top:0;">☁️ Google Sheets + Google Drive Backend</h3>
@@ -582,10 +505,18 @@ function initAll() {
   renderWizard();
   renderStats();
   renderPanels();
-  populateSubjSelects();
-  renderFCAdmin();
-  renderMCQAdmin();
   renderArchives();
+}
+
+async function forceClearAllCache() {
+  SITE.settings = SITE.settings || {};
+  SITE.settings.cacheVersion = String(Date.now());
+  localStorage.removeItem(STATE_KEY);
+  if ('caches' in window) {
+    try { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } catch (e) {}
+  }
+  await saveAll(true);
+  toast('🧹 Everyone\'s browser cache will auto-clear & reload fresh!');
 }
 
 function renderStats() {
@@ -743,7 +674,7 @@ function renderPanels() {
         <label>MindMap PDF URL</label>
         <div style="display:flex;gap:4px;flex-wrap:wrap;">
           <input type="text" style="flex:1;min-width:180px;" value="${esc(s.mindmapUrl || '')}" onchange="SITE.subjects[${i}].mindmapUrl=this.value;saveLocal()">
-          <label class="btn btn-sky" style="margin:0;" title="Upload new PDF to replace current MindMap">☁️ Replace MindMap <input type="file" accept=".pdf" style="display:none;" onchange="replaceMindmap(${i},this.files[0]);this.value=''"></label>
+          <label class="btn btn-sky" style="margin:0;" title="Upload any file (PDF, HTML, Image) to replace current MindMap">☁️ Replace MindMap <input type="file" style="display:none;" onchange="replaceMindmap(${i},this.files[0]);this.value=''"></label>
           <button class="btn btn-rose" title="Clear/Delete MindMap Button" onclick="SITE.subjects[${i}].mindmapUrl='';saveLocal();renderPanels()">🗑</button>
         </div>
       </div>
@@ -888,8 +819,8 @@ function runNewSemester() {
   pushUndo('New Semester Reset');
   exportBackup();
   SITE.subjects = [];
-  if (document.getElementById('ns-fc').checked) SITE.flashcards = [];
-  if (document.getElementById('ns-mcq').checked) SITE.mcqs = [];
+  SITE.flashcards = [];
+  SITE.mcqs = [];
   const nb = document.getElementById('ns-badge').value.trim();
   const nt = document.getElementById('ns-title').value.trim();
   if (nb) SITE.settings.badge = nb;
@@ -1019,6 +950,8 @@ async function replaceMindmap(i, file) {
   if (!scriptUrl || !folderId) { toast('Set Apps Script URL + Drive Folder ID in Sync tab first!'); return; }
   const oldUrl = SITE.subjects[i].mindmapUrl || '';
   const oldMatch = oldUrl.match(/\/file\/d\/([^/]+)/i);
+  const ext = (file.name.split('.').pop() || 'pdf').toLowerCase();
+  const targetName = 'mindmap.' + ext;
   toast('Replacing MindMap with ' + file.name + '...');
   const reader = new FileReader();
   reader.onload = async () => {
@@ -1028,7 +961,7 @@ async function replaceMindmap(i, file) {
         body: JSON.stringify({
           action: 'uploadDrive', password: ADMIN_PASS, folderId,
           subfolder: SITE.subjects[i].short_dir || 'uploads',
-          fileName: 'mindmap.pdf', mimeType: 'application/pdf',
+          fileName: targetName, mimeType: file.type || 'application/octet-stream',
           base64: reader.result.split(',')[1]
         })
       });
@@ -1040,7 +973,7 @@ async function replaceMindmap(i, file) {
       SITE.subjects[i].mindmapUrl = data.url;
       await saveAll(true);
       renderPanels();
-      toast('✅ MindMap replaced & synced!');
+      toast('✅ MindMap replaced with ' + targetName + ' & synced!');
     } catch (e) { toast('❌ Replace failed: ' + e.message); }
   };
   reader.readAsDataURL(file);
@@ -1077,13 +1010,11 @@ function uploadSingleFile(i, file) {
           if (isImg) {
             SITE.subjects[i].images = SITE.subjects[i].images || [];
             SITE.subjects[i].images.push({ name: file.name, url: data.url, driveId: data.fileId });
-          } else if (file.name.toLowerCase() === 'guide.pdf') {
-            SITE.subjects[i].guideUrl = data.url;
-          } else if (file.name.toLowerCase() === 'mindmap.pdf') {
+          } else if (/^mindmap\./i.test(file.name)) {
             SITE.subjects[i].mindmapUrl = data.url;
           } else {
             SITE.subjects[i].originals = SITE.subjects[i].originals || [];
-            SITE.subjects[i].originals.push({ name: file.name, url: data.url, size: data.size, driveId: data.fileId, type: 'pdf' });
+            SITE.subjects[i].originals.push({ name: file.name, url: data.url, size: data.size, driveId: data.fileId, type: 'file' });
           }
           saveLocal(); renderPanels(); toast('✅ Uploaded: ' + file.name);
         } catch (e) { toast('❌ Upload failed: ' + e.message); }
@@ -1149,8 +1080,8 @@ async function handleFolderPick(fileList) {
 }
 
 async function processFolderFiles(items) {
-  const valid = items.filter(x => /\.(pdf|png|jpg|jpeg|webp|gif)$/i.test(x.file.name));
-  if (!valid.length) { toast('No PDFs or Images found in dropped folder!'); return; }
+  const valid = items.filter(x => /\.(pdf|html?|png|jpe?g|webp|gif|svg|txt|md|docx?|pptx?|xlsx?|csv)$/i.test(x.file.name) && x.file.name.toLowerCase() !== 'reader.html');
+  if (!valid.length) { toast('No supported study files found in dropped folder!'); return; }
   toast(`Found ${valid.length} files! Auto-creating panels & uploading...`);
 
   const byFolder = {};
@@ -1218,12 +1149,12 @@ async function scanDriveFolder() {
         SITE.subjects.push(s);
       }
       const f = folders[subName];
-      const pdfs = (f.pdfs || []).filter(p => !/\.html?$/i.test(p.name)).map(p => ({
+      const pdfs = (f.pdfs || []).filter(p => p.name.toLowerCase() !== 'reader.html').map(p => ({
         ...p, url: p.url.replace(/\/view(\?.*)?$/, '/preview')
       }));
-      const m = pdfs.find(p => p.name.toLowerCase() === 'mindmap.pdf');
+      const m = pdfs.find(p => /^mindmap\./i.test(p.name));
       if (m) s.mindmapUrl = m.url;
-      const origPdfs = pdfs.filter(p => p.name.toLowerCase() !== 'mindmap.pdf');
+      const origPdfs = pdfs.filter(p => !/^mindmap\./i.test(p.name));
       if (origPdfs.length) s.originals = origPdfs;
       if ((f.images || []).length) s.images = f.images;
     });
@@ -1251,122 +1182,6 @@ function deleteImg(si, ii) {
   const item = SITE.subjects[si].images[ii];
   SITE.subjects[si].images.splice(ii, 1); saveLocal(); renderPanels();
   if (item.driveId && SITE.settings.scriptUrl) fetch(SITE.settings.scriptUrl, { method: 'POST', body: JSON.stringify({ action: 'deleteDriveFile', password: ADMIN_PASS, fileId: item.driveId }) }).catch(() => {});
-}
-
-function populateSubjSelects() {
-  const opts = (SITE.subjects || []).map(s => `<option value="${s.code}">${s.short} — ${s.name}</option>`).join('');
-  ['fc-add-subj', 'fc-bulk-subj', 'q-add-subj', 'q-bulk-subj'].forEach(id => { const el = document.getElementById(id); if (el) el.innerHTML = opts; });
-  ['fc-filter', 'q-filter'].forEach(id => { const el = document.getElementById(id); if (el) el.innerHTML = '<option value="ALL">All Subjects</option>' + opts; });
-}
-
-function addFC() {
-  const code = document.getElementById('fc-add-subj').value;
-  const s = SITE.subjects.find(x => x.code === code) || {};
-  const q = document.getElementById('fc-add-q').value.trim();
-  const a = document.getElementById('fc-add-a').value.trim();
-  const tag = document.getElementById('fc-add-tag').value.trim() || 'Card';
-  if (!q || !a) return;
-  SITE.flashcards = SITE.flashcards || [];
-  SITE.flashcards.unshift({ code, subject: s.name || code, q, a, tag });
-  document.getElementById('fc-add-q').value = ''; document.getElementById('fc-add-a').value = '';
-  saveLocal(); renderFCAdmin(); toast('Flashcard added!');
-}
-function bulkAddFC() {
-  const code = document.getElementById('fc-bulk-subj').value;
-  const s = SITE.subjects.find(x => x.code === code) || {};
-  const lines = document.getElementById('fc-bulk-txt').value.split('\n').map(l => l.trim()).filter(Boolean);
-  let added = 0;
-  SITE.flashcards = SITE.flashcards || [];
-  lines.forEach(l => {
-    const parts = l.split('|');
-    if (parts.length >= 2) {
-      SITE.flashcards.unshift({ code, subject: s.name || code, q: parts[0].trim(), a: parts.slice(1).join('|').trim(), tag: 'Quick Card' });
-      added++;
-    }
-  });
-  document.getElementById('fc-bulk-txt').value = '';
-  saveLocal(); renderFCAdmin(); toast(`⚡ Added ${added} flashcards!`);
-}
-function renderFCAdmin() {
-  const f = document.getElementById('fc-filter').value;
-  const list = (SITE.flashcards || []).map((c, idx) => ({ c, idx })).filter(({ c }) => f === 'ALL' || c.code === f);
-  document.getElementById('fc-list').innerHTML = list.slice(0, 60).map(({ c, idx }) => `
-    <div class="row-item" style="flex-direction:column;align-items:stretch;">
-      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-        <input type="checkbox" class="fcchk" data-idx="${idx}">
-        <b style="min-width:90px;">[${esc(c.code)}]</b>
-        <input type="text" style="flex:1;min-width:120px;" value="${esc(c.tag || '')}" placeholder="Tag" onchange="SITE.flashcards[${idx}].tag=this.value;saveLocal()">
-        <input type="text" style="flex:2;min-width:180px;" value="${esc(c.q)}" placeholder="Question" onchange="SITE.flashcards[${idx}].q=this.value;saveLocal()">
-        <button class="btn btn-rose" onclick="pushUndo('Delete card');SITE.flashcards.splice(${idx},1);saveLocal();renderFCAdmin();renderStats()">🗑</button>
-      </div>
-      <textarea rows="2" onchange="SITE.flashcards[${idx}].a=this.value;saveLocal()">${esc(c.a)}</textarea>
-    </div>
-  `).join('');
-}
-function selectAllFC(flag) { document.querySelectorAll('.fcchk').forEach(c => c.checked = flag); }
-function delSelectedFC() {
-  const idxs = Array.from(document.querySelectorAll('.fcchk:checked')).map(c => Number(c.dataset.idx)).sort((a,b) => b - a);
-  if (!idxs.length) { toast('Select flashcards first!'); return; }
-  pushUndo(`Delete ${idxs.length} cards`);
-  idxs.forEach(i => SITE.flashcards.splice(i, 1));
-  saveLocal(); renderFCAdmin(); renderStats(); toast(`🗑 Deleted ${idxs.length} cards`);
-}
-function bulkAddMCQ() {
-  const code = document.getElementById('q-bulk-subj').value;
-  const lines = document.getElementById('q-bulk-txt').value.split('\n').map(l => l.trim()).filter(Boolean);
-  let added = 0;
-  SITE.mcqs = SITE.mcqs || [];
-  lines.forEach(l => {
-    const p = l.split('|').map(x => x.trim());
-    if (p.length >= 6) {
-      const ans = Math.max(0, Math.min(3, (parseInt(p[5], 10) || 1) - 1));
-      SITE.mcqs.unshift({ code, q: p[0], opts: [p[1], p[2], p[3], p[4]], ans, exp: p[6] || '' });
-      added++;
-    }
-  });
-  document.getElementById('q-bulk-txt').value = '';
-  saveLocal(); renderMCQAdmin(); renderStats(); toast(`⚡ Added ${added} MCQs!`);
-}
-
-function addMCQ() {
-  const code = document.getElementById('q-add-subj').value;
-  const q = document.getElementById('q-add-q').value.trim();
-  const opts = [0,1,2,3].map(i => document.getElementById(`q-o${i}`).value.trim());
-  const ans = parseInt(document.getElementById('q-add-ans').value, 10);
-  const exp = document.getElementById('q-add-exp').value.trim();
-  if (!q || opts.some(x => !x)) return;
-  SITE.mcqs = SITE.mcqs || [];
-  SITE.mcqs.unshift({ code, q, opts, ans, exp });
-  saveLocal(); renderMCQAdmin(); toast('MCQ added!');
-}
-function renderMCQAdmin() {
-  const f = document.getElementById('q-filter').value;
-  const list = (SITE.mcqs || []).map((m, idx) => ({ m, idx })).filter(({ m }) => f === 'ALL' || m.code === f);
-  document.getElementById('q-list').innerHTML = list.map(({ m, idx }) => `
-    <div class="row-item" style="flex-direction:column;align-items:stretch;">
-      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-        <input type="checkbox" class="qchk" data-idx="${idx}">
-        <b style="min-width:90px;">[${esc(m.code)}]</b>
-        <input type="text" style="flex:2;min-width:200px;" value="${esc(m.q)}" placeholder="Question" onchange="SITE.mcqs[${idx}].q=this.value;saveLocal()">
-        <select style="width:110px;" onchange="SITE.mcqs[${idx}].ans=parseInt(this.value,10);saveLocal()">
-          ${[0,1,2,3].map(oi => `<option value="${oi}" ${m.ans === oi ? 'selected' : ''}>Opt ${oi + 1}</option>`).join('')}
-        </select>
-        <button class="btn btn-rose" onclick="pushUndo('Delete MCQ');SITE.mcqs.splice(${idx},1);saveLocal();renderMCQAdmin();renderStats()">🗑</button>
-      </div>
-      <div class="g2">
-        ${[0,1,2,3].map(oi => `<input type="text" value="${esc((m.opts || [])[oi] || '')}" placeholder="Option ${oi + 1}" onchange="SITE.mcqs[${idx}].opts[${oi}]=this.value;saveLocal()">`).join('')}
-      </div>
-      <input type="text" value="${esc(m.exp || '')}" placeholder="Explanation" onchange="SITE.mcqs[${idx}].exp=this.value;saveLocal()">
-    </div>
-  `).join('');
-}
-function selectAllMCQ(flag) { document.querySelectorAll('.qchk').forEach(c => c.checked = flag); }
-function delSelectedMCQ() {
-  const idxs = Array.from(document.querySelectorAll('.qchk:checked')).map(c => Number(c.dataset.idx)).sort((a,b) => b - a);
-  if (!idxs.length) { toast('Select MCQs first!'); return; }
-  pushUndo(`Delete ${idxs.length} MCQs`);
-  idxs.forEach(i => SITE.mcqs.splice(i, 1));
-  saveLocal(); renderMCQAdmin(); renderStats(); toast(`🗑 Deleted ${idxs.length} MCQs`);
 }
 
 function saveGH() {

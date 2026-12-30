@@ -71,7 +71,7 @@ function collectDriveFolder(folder, bucket) {
     const id = f.getId();
     const mime = f.getMimeType() || "";
     const name = f.getName();
-    if (/\.html?$/i.test(name) || mime === "text/html") continue;
+    if (name.toLowerCase() === "reader.html") continue;
     if (mime.startsWith("image/")) {
       bucket.images.push({
         name: name,
@@ -162,9 +162,9 @@ function mergeDriveIntoState(state, folders) {
       state.subjects.push(subj);
     }
     const f = folders[subName];
-    const m = f.pdfs.find(p => p.name.toLowerCase() === "mindmap.pdf");
+    const m = f.pdfs.find(p => /^mindmap\./i.test(p.name));
     if (m) subj.mindmapUrl = m.url;
-    subj.originals = f.pdfs.filter(p => p.name.toLowerCase() !== "mindmap.pdf");
+    subj.originals = f.pdfs.filter(p => !/^mindmap\./i.test(p.name));
     subj.images = f.images || [];
   });
   return state;

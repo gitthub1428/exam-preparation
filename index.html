@@ -457,20 +457,32 @@ function openOrig(idx) {
   const origs = s.originals || [];
   const imgs = s.images || [];
   let html = '';
+  if (origs.length || imgs.length) {
+    html += `<input id="files-filter" type="text" placeholder="🔍 Filter files in ${s.short || s.code}..." style="width:100%;padding:8px 10px;border:1.5px solid var(--ink);border-radius:8px;margin-bottom:10px;background:var(--bg);color:var(--ink);font-weight:700;" oninput="filterModalFiles(this.value)">`;
+  }
   if (origs.length) {
-    html += `<div class="orig-list">` + origs.map(o =>
-      `<a class="orig-link" href="${safeUrl(o.url, o.name)}" target="_blank" rel="noopener noreferrer"><span>📄 ${o.name}</span><span class="orig-sz">${o.size || 'PDF'} ↗</span></a>`
+    html += `<div class="orig-list" id="modal-orig-list">` + origs.map(o =>
+      `<div class="orig-row" data-name="${o.name.toLowerCase()}" style="display:flex;gap:6px;align-items:center;">
+        <a class="orig-link" style="flex:1;" href="${safeUrl(o.url, o.name)}" target="_blank" rel="noopener noreferrer"><span>📄 ${o.name}</span><span class="orig-sz">${o.size || 'FILE'} ↗</span></a>
+        <button class="zbtn" style="padding:7px 9px;" title="Copy link" onclick="navigator.clipboard&&navigator.clipboard.writeText('${safeUrl(o.url, o.name)}');showToast('🔗 Link copied!')">🔗</button>
+      </div>`
     ).join('') + `</div>`;
   }
   if (imgs.length) {
     html += `<h4 style="margin:14px 0 8px;">🖼️ Study Images (${imgs.length})</h4><div class="img-grid">` + imgs.map((im, ii) =>
-      `<div class="img-card" onclick="viewImg(${idx},${ii})"><img src="${im.url}" alt="${im.name}"><div>${im.name}</div></div>`
+      `<div class="img-card" onclick="viewImg(${idx},${ii})"><img src="${safeUrl(im.url)}" alt="${im.name}"><div>${im.name}</div></div>`
     ).join('') + `</div>`;
   }
   if (!origs.length && !imgs.length) {
-    html = `<p style="font-weight:700;">No files added yet. Connect Google Drive in <code>/admin</code> to load all your PDFs &amp; images!</p>`;
+    html = `<p style="font-weight:700;">No files added yet. Connect Google Drive in <code>/admin</code> to load all your files &amp; images!</p>`;
   }
   openModal(`📂 ${s.short || s.code} — Files & Images`, s.bg, s.darkBg, html);
+}
+function filterModalFiles(q) {
+  const ql = (q || '').trim().toLowerCase();
+  document.querySelectorAll('#modal-orig-list .orig-row').forEach(el => {
+    el.style.display = !ql || el.dataset.name.includes(ql) ? 'flex' : 'none';
+  });
 }
 
 function viewImg(si, ii) {
@@ -495,80 +507,7 @@ function viewImg(si, ii) {
   openModal(`🖼️ ${im.name} (${idx + 1}/${imgs.length})`, s.bg, s.darkBg, html);
 }
 
-let fcDeck = [], fcIdx = 0, fcFlipped = false;
-function openFC(idx) {
-  const s = SITE.subjects[idx];
-  fcDeck = (SITE.flashcards || []).filter(c => c.code === s.code);
-  fcIdx = 0; fcFlipped = false;
-  openModal(`🃏 ${s.short || s.code} — Flashcards (${fcDeck.length})`, s.bg, s.darkBg, `<div id="fc-modal-area"></div>`);
-  renderFC();
-}
-function renderFC() {
-  const area = document.getElementById('fc-modal-area');
-  if (!area) return;
-  if (!fcDeck.length) { area.innerHTML = '<p>No flashcards yet for this subject.</p>'; return; }
-  const c = fcDeck[fcIdx];
-  area.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-weight:800;font-size:0.85rem;">
-      <span>Card ${fcIdx + 1} / ${fcDeck.length} • ${c.tag || 'Card'}</span>
-      <button class="zbtn" style="padding:4px 10px;" onclick="speakFC()">🔊 Speak</button>
-    </div>
-    <div class="flashcard" onclick="fcFlipped=!fcFlipped;renderFC();">
-      <div class="${fcFlipped ? 'fc-a' : 'fc-q'}">${fcFlipped ? c.a : c.q}</div>
-      <div style="margin-top:14px;font-size:0.78rem;font-weight:700;color:var(--muted);">${fcFlipped ? 'Tap to flip back' : 'Tap card to reveal answer'}</div>
-    </div>
-    <div style="display:flex;gap:8px;justify-content:center;margin-top:12px;">
-      <button class="zbtn" style="background:var(--tan);color:#141414;" onclick="fcDeck.splice(Math.min(fcIdx+4,fcDeck.length),0,fcDeck[fcIdx]);fcIdx=(fcIdx+1)%fcDeck.length;fcFlipped=false;renderFC();">🔁 Again</button>
-      <button class="zbtn" style="background:var(--lime);color:#141414;" onclick="fcIdx=(fcIdx+1)%fcDeck.length;fcFlipped=false;renderFC();">✅ Got It →</button>
-    </div>
-  `;
-}
-function speakFC() {
-  if (!('speechSynthesis' in window)) return;
-  window.speechSynthesis.cancel();
-  const c = fcDeck[fcIdx];
-  window.speechSynthesis.speak(new SpeechSynthesisUtterance(fcFlipped ? c.a : c.q));
-}
-
-let qDeck = [], qIdx = 0, qScore = 0, qAnswered = false;
-function openQuiz(idx) {
-  const s = SITE.subjects[idx];
-  qDeck = (SITE.mcqs || []).filter(m => m.code === s.code);
-  qIdx = 0; qScore = 0;
-  openModal(`⚡ ${s.short || s.code} — Quick Quiz (${qDeck.length} Qs)`, s.bg, s.darkBg, `<div id="q-modal-area"></div>`);
-  renderQuiz();
-}
-function renderQuiz() {
-  const area = document.getElementById('q-modal-area');
-  if (!area) return;
-  if (!qDeck.length) { area.innerHTML = '<p>No quiz questions yet for this subject.</p>'; return; }
-  if (qIdx >= qDeck.length) {
-    area.innerHTML = `<div style="text-align:center;padding:16px;"><h3>🎉 Quiz Complete!</h3><p style="font-size:1.1rem;">Score: <b>${qScore} / ${qDeck.length}</b></p><button class="zbtn zbtn-ink" onclick="qIdx=0;qScore=0;renderQuiz();">🔄 Play Again</button></div>`;
-    return;
-  }
-  qAnswered = false;
-  const q = qDeck[qIdx];
-  area.innerHTML = `
-    <div style="display:flex;justify-content:space-between;font-weight:800;font-size:0.84rem;margin-bottom:8px;">
-      <span>Question ${qIdx + 1} / ${qDeck.length}</span>
-      <span>Score: ${qScore}</span>
-    </div>
-    <h3 style="margin:0 0 10px;font-size:1.05rem;">${q.q}</h3>
-    <div id="qm-opts">${q.opts.map((o, i) => `<button class="opt" onclick="pickQM(${i}, this)">${o}</button>`).join('')}</div>
-    <div id="qm-exp"></div>
-  `;
-}
-function pickQM(i, btn) {
-  if (qAnswered) return;
-  qAnswered = true;
-  const q = qDeck[qIdx];
-  const btns = document.querySelectorAll('#qm-opts .opt');
-  btns[q.ans].classList.add('correct');
-  if (i === q.ans) qScore++; else btn.classList.add('wrong');
-  document.getElementById('qm-exp').innerHTML = `<div style="margin-top:10px;padding:10px;border:2px solid var(--ink);border-radius:8px;background:var(--sky);color:#141414;font-size:0.86rem;font-weight:600;"><b>Explanation:</b> ${q.exp}</div><button class="zbtn zbtn-ink" style="margin-top:10px;" onclick="qIdx++;renderQuiz();">Next →</button>`;
-}
-
-// Keyboard shortcuts: '/' search, 'Esc' close, 'T' theme, 'Space' flip card, '1-4' MCQ, arrows lightbox
+// Keyboard shortcuts: '/' search, 'Esc' close, 'T' theme, arrows lightbox
 document.addEventListener('keydown', e => {
   const tag = document.activeElement.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA') {
@@ -579,25 +518,42 @@ document.addEventListener('keydown', e => {
   if (e.key === '/') { e.preventDefault(); document.getElementById('global-search').focus(); }
   else if (e.key === 'Escape') closeModal();
   else if (e.key.toLowerCase() === 't' && !modalOpen) toggleTheme();
-  else if (e.key === ' ' && modalOpen && document.getElementById('fc-modal-area')) {
-    e.preventDefault(); fcFlipped = !fcFlipped; renderFC();
-  } else if (['1','2','3','4'].includes(e.key) && modalOpen && document.getElementById('qm-opts')) {
-    const btn = document.querySelectorAll('#qm-opts .opt')[Number(e.key) - 1];
-    if (btn) btn.click();
-  } else if (modalOpen && activeLightbox) {
+  else if (modalOpen && activeLightbox) {
     if (e.key === 'ArrowLeft') viewImg(activeLightbox.si, activeLightbox.ii - 1);
     else if (e.key === 'ArrowRight') viewImg(activeLightbox.si, activeLightbox.ii + 1);
   }
 });
+
+async function clearClientCaches(newVer) {
+  localStorage.removeItem(STATE_KEY);
+  if (newVer) localStorage.setItem('study_zine_cache_ver', String(newVer));
+  if ('caches' in window) {
+    try {
+      const keys = await caches.keys();
+      await Promise.all(keys.map(k => caches.delete(k)));
+    } catch (e) {}
+  }
+}
 
 function syncFromSheet(manual) {
   const url = (SITE.settings && SITE.settings.scriptUrl) || '';
   const dot = document.getElementById('sync-dot');
   if (!url) { if (manual) showToast('No Google Sheet URL configured'); return; }
   if (dot) dot.className = 'sync-dot syncing';
-  fetch(url).then(r => r.json()).then(res => {
+  fetch(url + (manual ? '?t=' + Date.now() : '')).then(r => r.json()).then(async res => {
     if (dot) dot.className = 'sync-dot';
     if (res && res.ok && !res.empty && res.data) {
+      const remoteVer = String((res.data.settings && res.data.settings.cacheVersion) || '');
+      const localVer = localStorage.getItem('study_zine_cache_ver') || '';
+      if (remoteVer && remoteVer !== localVer) {
+        await clearClientCaches(remoteVer);
+        res.data.updatedAt = res.updatedAt;
+        SITE = res.data;
+        localStorage.setItem(STATE_KEY, JSON.stringify(SITE));
+        renderCards();
+        showToast('🧹 Fresh update loaded!');
+        return;
+      }
       if (manual || res.updatedAt !== SITE.updatedAt) {
         res.data.updatedAt = res.updatedAt;
         SITE = res.data;
