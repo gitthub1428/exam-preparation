@@ -7,7 +7,7 @@
 <script src="data.js"></script>
 <style>
 * { box-sizing: border-box; }
-html, body { margin: 0; padding: 0; height: 100%; font-family: 'Space Grotesk', 'Segoe UI', system-ui, sans-serif; background: #0B0F19; color: #F8FAFC; }
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; font-family: 'Space Grotesk', 'Segoe UI', system-ui, sans-serif; background: #0B0F19; color: #F8FAFC; }
 .bar {
   height: 50px; background: #141414; border-bottom: 2px solid #BEF264;
   display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 12px;
@@ -62,22 +62,18 @@ if (id) {
   const frame = document.getElementById('v-frame');
   const scriptUrl = (window.DEFAULT_SITE_DATA && window.DEFAULT_SITE_DATA.settings && window.DEFAULT_SITE_DATA.settings.scriptUrl) || '';
   if (isHtml && scriptUrl) {
-    document.getElementById('v-bar').style.display = 'none';
-    frame.style.display = 'none';
-    document.body.innerHTML = '<div style="display:flex;height:100vh;align-items:center;justify-content:center;font-weight:800;">⚡ Opening ' + title.replace(/</g,'&lt;') + '...</div>';
+    document.body.classList.add('pure-fs');
     fetch(scriptUrl + '?getFile=' + encodeURIComponent(id))
       .then(r => r.json())
       .then(res => {
         if (res && res.ok && res.content) {
-          document.open();
-          document.write(res.content);
-          document.close();
+          frame.srcdoc = res.content;
         } else {
-          location.replace('https://drive.google.com/file/d/' + encodeURIComponent(id) + '/preview');
+          frame.src = 'https://drive.google.com/file/d/' + encodeURIComponent(id) + '/preview';
         }
       })
       .catch(() => {
-        location.replace('https://drive.google.com/file/d/' + encodeURIComponent(id) + '/preview');
+        frame.src = 'https://drive.google.com/file/d/' + encodeURIComponent(id) + '/preview';
       });
   } else {
     frame.src = 'https://drive.google.com/file/d/' + encodeURIComponent(id) + '/preview';
