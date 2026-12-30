@@ -191,10 +191,7 @@ html[data-theme="dark"] .zbtn-ink { background: #BEF264; color: #141414; border-
   <main class="subj-grid" id="subj-grid"></main>
 
   <footer style="margin-top:26px;display:flex;justify-content:center;">
-    <div class="footer-pill">
-      <span id="ui-done-cnt" style="background:var(--sky);color:#141414;padding:2px 8px;border-radius:999px;font-size:0.75rem;border:1.5px solid #141414;">0/6 Done</span>
-      <a id="ui-admin-link" href="admin/" style="color:var(--muted);text-decoration:none;font-size:0.85rem;margin-left:2px;" title="Admin Panel">🔐</a>
-    </div>
+    <a id="ui-admin-link" href="admin/" style="color:var(--muted);text-decoration:none;font-size:0.9rem;" title="Admin Panel">🔐</a>
   </footer>
 </div>
 <div id="toast-wrap" class="toast-wrap"></div>
@@ -212,7 +209,6 @@ html[data-theme="dark"] .zbtn-ink { background: #BEF264; color: #141414; border-
 <script>
 const STATE_KEY = 'study_zine_state_v1';
 const PIN_KEY = 'study_zine_pins_v1';
-const DONE_KEY = 'study_zine_done_v1';
 
 function loadInstantState() {
   try {
@@ -300,7 +296,6 @@ function applySettings() {
   document.getElementById('pin-filter-btn').style.display = st.hidePinFilter ? 'none' : '';
   const shareBtn = document.querySelector('[onclick="shareSite()"]');
   if (shareBtn) shareBtn.style.display = st.hideShare ? 'none' : '';
-  document.getElementById('ui-done-cnt').style.display = st.hideDoneCount ? 'none' : '';
   document.getElementById('ui-admin-link').style.display = st.hideAdminLink ? 'none' : '';
 
   const bar = document.getElementById('announce-bar');
@@ -329,14 +324,6 @@ function togglePinFilter() {
   renderCards();
 }
 
-function getDone() { return JSON.parse(localStorage.getItem(DONE_KEY) || '{}'); }
-function toggleDone(code) {
-  const d = getDone();
-  d[code] = !d[code];
-  localStorage.setItem(DONE_KEY, JSON.stringify(d));
-  renderCards();
-}
-
 function shareSite() {
   const url = location.href;
   const title = (SITE.settings && SITE.settings.title) || document.title || 'Last Night';
@@ -358,11 +345,6 @@ function renderCards() {
   applySettings();
   const dark = isDark();
   const pins = getPins();
-  const done = getDone();
-
-  const totalSubj = (SITE.subjects || []).length;
-  const doneCnt = (SITE.subjects || []).filter(s => done[s.code]).length;
-  document.getElementById('ui-done-cnt').textContent = `${doneCnt}/${totalSubj} Done`;
 
   let list = (SITE.subjects || []).map((s, idx) => ({ s, idx })).filter(({ s }) => {
     if (s.hidden) return false;
@@ -381,7 +363,6 @@ function renderCards() {
     const imgs = s.images || [];
     const origs = s.originals || [];
     const isPinned = !!pins[s.code];
-    const isDone = !!done[s.code];
     const bc = s.btnConfig || {};
     const bOn = k => !(bc[k] && bc[k].show === false);
     const bLbl = (k, def) => (bc[k] && bc[k].label) ? bc[k].label : def;
@@ -393,7 +374,6 @@ function renderCards() {
           <div style="display:flex;align-items:center;gap:6px;">
             <span style="font-weight:800;font-size:0.8rem;">${s.exam_label || ''} ${s.exam ? `(${d > 0 ? d + 'd' : 'Now'})` : ''}</span>
             <button class="icon-btn" onclick="togglePin('${s.code}')" title="Pin Subject">${isPinned ? '⭐' : '☆'}</button>
-            <button class="icon-btn" onclick="toggleDone('${s.code}')" title="Mark Revised">${isDone ? '✅' : '⬜'}</button>
           </div>
         </div>
         <h2>${s.name}</h2>
