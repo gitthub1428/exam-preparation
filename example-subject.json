@@ -1,0 +1,50 @@
+{
+  "_instructions": "Edit the fields below and import this file in /admin -> Panels & Files -> Import Subject JSON. Remove this _instructions key if you want, or leave it (it is safely ignored).",
+  "id": "subj_example_01",
+  "short_dir": "07-cn",
+  "code": "BE04000101",
+  "short": "CN",
+  "name": "Computer Networks",
+  "exam": "2027-06-15T10:30:00",
+  "exam_label": "15 Jun • 10:30 AM",
+  "bg": "#C7D2FE",
+  "darkBg": "#312E81",
+  "textColor": "#141414",
+  "darkTextColor": "#F8FAFC",
+  "topics": "OSI & TCP/IP • Routing • Switching • DNS • HTTP • Subnetting",
+  "hidden": false,
+  "mindmapUrl": "https://drive.google.com/file/d/YOUR_MINDMAP_FILE_ID/preview#html",
+  "btnConfig": {
+    "mindmap": { "show": true, "label": "🧠 MindMap", "bg": "#BEF264" },
+    "files": { "show": true, "label": "📂 Files", "bg": "#FFFFFF" }
+  },
+  "extraButtons": [
+    {
+      "label": "📺 Playlist",
+      "url": "https://youtube.com/",
+      "bg": "#FEF08A",
+      "color": "#141414",
+      "hidden": false
+    }
+  ],
+  "originals": [
+    {
+      "name": "Unit 1 Notes.pdf",
+      "url": "https://drive.google.com/file/d/YOUR_PDF_FILE_ID/preview",
+      "size": "2.4 MB",
+      "type": "pdf"
+    },
+    {
+      "name": "Interactive Subnetting.html",
+      "url": "https://drive.google.com/file/d/YOUR_HTML_FILE_ID/preview#html",
+      "size": "120 KB",
+      "type": "html"
+    }
+  ],
+  "images": [
+    {
+      "name": "OSI Model Diagram.png",
+      "url": "https://drive.google.com/thumbnail?id=YOUR_IMAGE_FILE_ID&sz=w1600"
+    }
+  ]
+}

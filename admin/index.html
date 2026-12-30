@@ -141,8 +141,18 @@ input[type="color"] { height: 36px; padding: 2px; cursor: pointer; }
             <button class="btn btn-lime" onclick="addPanel()">+ New Blank Panel</button>
             <button class="btn btn-tan" onclick="toggleNewSemBox()">🧹 1-Click New Semester</button>
             <label class="btn btn-sky" style="margin:0;">📥 Import Subject JSON <input type="file" accept=".json" style="display:none;" onchange="importSinglePanel(this)"></label>
+            <a class="btn" href="../example-subject.json" download="example-subject.json" title="Download full example Subject JSON">📄 Example JSON</a>
           </div>
         </div>
+        <details style="margin-bottom:10px;background:#fff;border:1.5px solid #141414;border-radius:9px;padding:8px 12px;font-size:0.82rem;">
+          <summary style="cursor:pointer;font-weight:800;">📖 How to Use Subject JSON (Click to view instructions &amp; fields)</summary>
+          <div style="margin-top:8px;line-height:1.55;">
+            1. Click <b>📄 Example JSON</b> above (or <b>📦</b> on any existing panel) to get a template.<br>
+            2. Edit <code>code</code>, <code>name</code>, <code>short_dir</code>, <code>bg</code>/<code>darkBg</code>, <code>mindmapUrl</code>, <code>extraButtons</code>, <code>originals</code>, and <code>images</code>.<br>
+            3. For Google Drive <b>HTML</b> files, append <code>#html</code> to the URL so it opens 100% full-screen.<br>
+            4. Click <b>📥 Import Subject JSON</b> above and hit <b>💾 Save &amp; Sync Sheet</b>!
+          </div>
+        </details>
         <div id="new-sem-box" style="display:none;background:#fff;border:2px solid #141414;border-radius:10px;padding:12px;margin-bottom:10px;">
           <b>🧹 1-Click New Semester Switch (Auto-backs up current semester first!)</b>
           <div class="g2" style="margin-top:8px;">
