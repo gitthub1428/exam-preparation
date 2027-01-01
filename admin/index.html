@@ -73,11 +73,27 @@ input[type="color"] { height: 36px; padding: 2px; cursor: pointer; }
 .row-item {
   border: 1.5px solid var(--ink); border-radius: 9px; padding: 10px 12px;
   background: var(--bg); margin-bottom: 8px;
-  display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+  display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, background 0.18s ease;
 }
-.row-item.drag-over, .card.drag-over { outline: 3px dashed #141414; background: var(--lime) !important; }
-.drag-handle { cursor: grab; font-weight: 900; padding: 2px 6px; user-select: none; color: #52524E; font-size: 1rem; }
-.drag-handle:active { cursor: grabbing; }
+.row-item.drag-over, .card.drag-over { outline: 3px dashed #141414; background: var(--lime) !important; transform: scale(1.01); }
+.row-item.is-dragging, .card.is-dragging { opacity: 0.4; }
+.row-item.just-moved, .card.just-moved { box-shadow: 0 0 0 3px var(--lime), var(--sh); }
+.drag-handle {
+  cursor: grab; font-weight: 900; padding: 4px 8px; user-select: none; touch-action: none;
+  color: #141414; background: rgba(0,0,0,0.06); border-radius: 6px; font-size: 1rem; line-height: 1;
+}
+.drag-handle:active { cursor: grabbing; background: var(--lime); }
+.pos-num {
+  width: 44px !important; text-align: center; padding: 4px 4px !important;
+  font-weight: 900 !important; font-size: 0.78rem !important; background: #fff !important;
+}
+.drag-ghost {
+  position: fixed; z-index: 99999; pointer-events: none; opacity: 0.94;
+  background: var(--lime); color: #141414; border: 2px solid #141414; border-radius: 10px;
+  padding: 8px 14px; font-weight: 900; font-size: 0.85rem; box-shadow: 6px 6px 0 #141414;
+  max-width: 320px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
 .toast {
   position: fixed; bottom: 18px; right: 18px; z-index: 9999;
   display: flex; flex-direction: column; gap: 6px; pointer-events: none;
@@ -643,64 +659,111 @@ function resetBtnCfg(si, key) {
   if (SITE.subjects[si].btnConfig) delete SITE.subjects[si].btnConfig[key];
   saveLocal(); renderPanels(); toast('Button reset to default!');
 }
-let DRAG_ITEM = null;
-function dragStart(kind, si, idx, ev) {
-  DRAG_ITEM = { kind, si, idx };
-  if (ev && ev.dataTransfer) { ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', kind); }
-}
-function dragOverRow(kind, si, ev) {
-  if (!DRAG_ITEM || DRAG_ITEM.kind !== kind || (kind !== 'panel' && DRAG_ITEM.si !== si)) return;
-  ev.preventDefault();
-  ev.currentTarget.classList.add('drag-over');
-}
-function dragLeaveRow(ev) { ev.currentTarget.classList.remove('drag-over'); }
-function dropRow(kind, si, targetIdx, ev) {
-  ev.preventDefault();
-  ev.currentTarget.classList.remove('drag-over');
-  if (!DRAG_ITEM || DRAG_ITEM.kind !== kind || (kind !== 'panel' && DRAG_ITEM.si !== si)) return;
-  const from = DRAG_ITEM.idx;
-  DRAG_ITEM = null;
-  if (from === targetIdx) return;
-  const arr = kind === 'panel' ? SITE.subjects
+let PTR_DRAG = null;
+function getReorderArr(kind, si) {
+  return kind === 'panel' ? SITE.subjects
     : kind === 'orig' ? SITE.subjects[si].originals
     : kind === 'img' ? SITE.subjects[si].images
     : SITE.subjects[si].extraButtons;
-  if (!arr || from < 0 || from >= arr.length || targetIdx < 0 || targetIdx >= arr.length) return;
-  const [moved] = arr.splice(from, 1);
-  arr.splice(targetIdx, 0, moved);
-  saveLocal(); renderPanels();
 }
-
+function startPtrDrag(kind, si, idx, label, ev) {
+  if (ev.button && ev.button !== 0) return;
+  ev.preventDefault(); ev.stopPropagation();
+  const srcRow = ev.currentTarget.closest('[data-ritem]');
+  if (srcRow) srcRow.classList.add('is-dragging');
+  const ghost = document.createElement('div');
+  ghost.className = 'drag-ghost';
+  ghost.textContent = '↕ ' + (label || 'Moving...');
+  document.body.appendChild(ghost);
+  PTR_DRAG = { kind, si, idx, targetIdx: idx, ghost, clientY: ev.clientY, clientX: ev.clientX, raf: 0 };
+  moveGhost(ev.clientX, ev.clientY);
+  window.addEventListener('pointermove', onPtrMove);
+  window.addEventListener('pointerup', onPtrUp);
+  window.addEventListener('pointercancel', onPtrUp);
+  tickAutoScroll();
+}
+function moveGhost(x, y) {
+  if (!PTR_DRAG) return;
+  PTR_DRAG.ghost.style.left = (x + 14) + 'px';
+  PTR_DRAG.ghost.style.top = (y - 16) + 'px';
+}
+function onPtrMove(ev) {
+  if (!PTR_DRAG) return;
+  PTR_DRAG.clientX = ev.clientX;
+  PTR_DRAG.clientY = ev.clientY;
+  moveGhost(ev.clientX, ev.clientY);
+  document.querySelectorAll('.drag-over').forEach(x => x.classList.remove('drag-over'));
+  const els = document.elementsFromPoint(ev.clientX, ev.clientY);
+  for (const el of els) {
+    const row = el.closest && el.closest(`[data-rkind="${PTR_DRAG.kind}"][data-rsi="${PTR_DRAG.si}"]`);
+    if (row) {
+      row.classList.add('drag-over');
+      PTR_DRAG.targetIdx = Number(row.dataset.ridx);
+      break;
+    }
+  }
+}
+function tickAutoScroll() {
+  if (!PTR_DRAG) return;
+  const y = PTR_DRAG.clientY;
+  const h = window.innerHeight;
+  const edge = 95;
+  let dy = 0;
+  if (y < edge) dy = -Math.ceil(((edge - y) / edge) * 18);
+  else if (y > h - edge) dy = Math.ceil(((y - (h - edge)) / edge) * 18);
+  if (dy !== 0) {
+    window.scrollBy(0, dy);
+    // Re-evaluate drop target under cursor while page scrolls
+    document.querySelectorAll('.drag-over').forEach(x => x.classList.remove('drag-over'));
+    const els = document.elementsFromPoint(PTR_DRAG.clientX, PTR_DRAG.clientY);
+    for (const el of els) {
+      const row = el.closest && el.closest(`[data-rkind="${PTR_DRAG.kind}"][data-rsi="${PTR_DRAG.si}"]`);
+      if (row) { row.classList.add('drag-over'); PTR_DRAG.targetIdx = Number(row.dataset.ridx); break; }
+    }
+  }
+  PTR_DRAG.raf = requestAnimationFrame(tickAutoScroll);
+}
+function onPtrUp() {
+  if (!PTR_DRAG) return;
+  cancelAnimationFrame(PTR_DRAG.raf);
+  window.removeEventListener('pointermove', onPtrMove);
+  window.removeEventListener('pointerup', onPtrUp);
+  window.removeEventListener('pointercancel', onPtrUp);
+  if (PTR_DRAG.ghost) PTR_DRAG.ghost.remove();
+  document.querySelectorAll('.drag-over,.is-dragging').forEach(x => x.classList.remove('drag-over', 'is-dragging'));
+  const { kind, si, idx, targetIdx } = PTR_DRAG;
+  PTR_DRAG = null;
+  if (idx !== targetIdx) jumpPos(kind, si, idx, targetIdx + 1);
+}
+function jumpPos(kind, si, fromIdx, oneBasedPos, ev) {
+  if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+  const arr = getReorderArr(kind, si);
+  if (!arr || !arr.length) return;
+  const toIdx = Math.max(0, Math.min(arr.length - 1, (parseInt(oneBasedPos, 10) || 1) - 1));
+  if (fromIdx === toIdx) { renderPanels(); return; }
+  const [moved] = arr.splice(fromIdx, 1);
+  arr.splice(toIdx, 0, moved);
+  saveLocal();
+  renderPanels({ kind, si, idx: toIdx });
+}
 function moveExtraBtn(si, bi, dir, ev) {
   if (ev) { ev.preventDefault(); ev.stopPropagation(); }
-  const arr = SITE.subjects[si].extraButtons || [];
-  const j = bi + dir;
-  if (j < 0 || j >= arr.length) return;
-  [arr[bi], arr[j]] = [arr[j], arr[bi]];
-  saveLocal(); renderPanels();
+  jumpPos('ext', si, bi, bi + dir + 1);
 }
 function moveOrig(si, fi, dir, ev) {
   if (ev) { ev.preventDefault(); ev.stopPropagation(); }
-  const arr = SITE.subjects[si].originals || [];
-  const j = fi + dir;
-  if (j < 0 || j >= arr.length) return;
-  [arr[fi], arr[j]] = [arr[j], arr[fi]];
-  saveLocal(); renderPanels();
+  jumpPos('orig', si, fi, fi + dir + 1);
 }
 function moveImg(si, ii, dir, ev) {
   if (ev) { ev.preventDefault(); ev.stopPropagation(); }
-  const arr = SITE.subjects[si].images || [];
-  const j = ii + dir;
-  if (j < 0 || j >= arr.length) return;
-  [arr[ii], arr[j]] = [arr[j], arr[ii]];
-  saveLocal(); renderPanels();
+  jumpPos('img', si, ii, ii + dir + 1);
 }
 
 const BUILTIN_BTNS = [
   ['mindmap', '🧠 MindMap'], ['files', '📂 Files']
 ];
 
-function renderPanels() {
+function renderPanels(flashTarget) {
   const el = document.getElementById('panels-list');
   const openDets = new Set(Array.from(el.querySelectorAll('details[open][data-det]')).map(d => d.dataset.det));
   const scrollY = window.scrollY;
@@ -713,17 +776,20 @@ function renderPanels() {
     const bc = s.btnConfig || {};
     const sid = s.id || s.code || i;
     return `
-    <div class="card" draggable="true" ondragstart="dragStart('panel',0,${i},event)" ondragover="dragOverRow('panel',0,event)" ondragleave="dragLeaveRow(event)" ondrop="dropRow('panel',0,${i},event)" style="background:${s.bg || '#fff'};margin-bottom:14px;${s.hidden ? 'opacity:0.6;' : ''}">
+    <div class="card" data-ritem="1" data-rkind="panel" data-rsi="0" data-ridx="${i}" style="background:${s.bg || '#fff'};margin-bottom:14px;${s.hidden ? 'opacity:0.6;' : ''}">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-        <label style="display:inline-flex;align-items:center;gap:7px;margin:0;cursor:pointer;">
-          <span class="drag-handle" title="Drag panel to reorder">⋮⋮</span>
+        <div style="display:inline-flex;align-items:center;gap:7px;">
+          <span class="drag-handle" onpointerdown="startPtrDrag('panel',0,${i},'${esc(s.short||s.code)}',event)" title="Drag anywhere (auto-scrolls!)">⋮⋮</span>
           <input type="checkbox" class="pchk" data-idx="${i}">
-          <strong>#${i + 1} • ${esc(s.code)} — ${esc(s.name)} ${s.hidden ? '(HIDDEN)' : ''}</strong>
-        </label>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <input type="text" class="pos-num" value="${i + 1}" title="Type position # & press Enter" onchange="jumpPos('panel',0,${i},this.value)">
+          <strong>${esc(s.code)} — ${esc(s.name)} ${s.hidden ? '(HIDDEN)' : ''}</strong>
+        </div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;">
           <button type="button" class="btn" onclick="SITE.subjects[${i}].hidden=!SITE.subjects[${i}].hidden;saveLocal();renderPanels()">${s.hidden ? '👁️ Show' : '🙈 Hide'}</button>
-          <button type="button" class="btn" onclick="movePanel(${i}, -1, event)">▲</button>
-          <button type="button" class="btn" onclick="movePanel(${i}, 1, event)">▼</button>
+          <button type="button" class="btn" title="Move to Top (#1)" onclick="jumpPos('panel',0,${i},1,event)">⤒</button>
+          <button type="button" class="btn" title="Move Up" onclick="movePanel(${i}, -1, event)">▲</button>
+          <button type="button" class="btn" title="Move Down" onclick="movePanel(${i}, 1, event)">▼</button>
+          <button type="button" class="btn" title="Move to Bottom" onclick="jumpPos('panel',0,${i},${(SITE.subjects||[]).length},event)">⤓</button>
           <button type="button" class="btn btn-sky" onclick="dupPanel(${i})">📋 Duplicate</button>
           <button type="button" class="btn" onclick="exportSinglePanel(${i})" title="Export Subject JSON">📦</button>
           <button type="button" class="btn" onclick="resetPanelStyle(${i})" title="Reset Colors & Buttons">↺</button>
@@ -789,15 +855,18 @@ function renderPanels() {
           </div>
           <div style="margin-top:8px;">
             ${(s.extraButtons || []).map((b, bi) => `
-              <div class="row-item" draggable="true" ondragstart="dragStart('ext',${i},${bi},event)" ondragover="dragOverRow('ext',${i},event)" ondragleave="dragLeaveRow(event)" ondrop="dropRow('ext',${i},${bi},event)">
-                <span class="drag-handle" title="Drag to reorder">⋮⋮</span>
+              <div class="row-item" data-ritem="1" data-rkind="ext" data-rsi="${i}" data-ridx="${bi}">
+                <span class="drag-handle" onpointerdown="startPtrDrag('ext',${i},${bi},'${esc(b.label)}',event)" title="Drag anywhere (auto-scrolls!)">⋮⋮</span>
+                <input type="text" class="pos-num" value="${bi + 1}" title="Position #" onchange="jumpPos('ext',${i},${bi},this.value)">
                 <label style="display:inline-flex;align-items:center;gap:4px;margin:0;"><input type="checkbox" ${!b.hidden ? 'checked' : ''} onchange="SITE.subjects[${i}].extraButtons[${bi}].hidden=!this.checked;saveLocal()"> Show</label>
                 <input type="text" style="flex:1;min-width:110px;" value="${esc(b.label)}" onchange="SITE.subjects[${i}].extraButtons[${bi}].label=this.value;saveLocal()">
                 <input type="text" style="flex:2;min-width:150px;" value="${esc(b.url)}" onchange="SITE.subjects[${i}].extraButtons[${bi}].url=this.value;saveLocal()">
                 <input type="color" title="Bg Color" style="width:44px;" value="${b.bg || '#FEF08A'}" onchange="SITE.subjects[${i}].extraButtons[${bi}].bg=this.value;saveLocal()">
                 <input type="color" title="Text Color" style="width:44px;" value="${b.color || '#141414'}" onchange="SITE.subjects[${i}].extraButtons[${bi}].color=this.value;saveLocal()">
+                <button type="button" class="btn" title="To Top" onclick="jumpPos('ext',${i},${bi},1,event)">⤒</button>
                 <button type="button" class="btn" onclick="moveExtraBtn(${i},${bi},-1,event)">▲</button>
                 <button type="button" class="btn" onclick="moveExtraBtn(${i},${bi},1,event)">▼</button>
+                <button type="button" class="btn" title="To Bottom" onclick="jumpPos('ext',${i},${bi},${(s.extraButtons||[]).length},event)">⤓</button>
                 <button type="button" class="btn btn-sky" title="Clone to all panels" onclick="cloneExtraBtn(${i},${bi})">📋 All</button>
                 <button type="button" class="btn btn-rose" onclick="SITE.subjects[${i}].extraButtons.splice(${bi},1);saveLocal();renderPanels()">🗑</button>
               </div>
@@ -826,28 +895,34 @@ function renderPanels() {
           <div style="margin-top:10px;">
             ${((s.originals || []).length + (s.images || []).length) ? `<div style="margin-bottom:6px;"><button type="button" class="btn btn-rose" onclick="delSelectedFiles(${i})">🗑 Delete Selected Files/Images</button></div>` : ''}
             ${(s.originals || []).map((o, fi) => `
-              <div class="row-item" draggable="true" ondragstart="dragStart('orig',${i},${fi},event)" ondragover="dragOverRow('orig',${i},event)" ondragleave="dragLeaveRow(event)" ondrop="dropRow('orig',${i},${fi},event)">
-                <span class="drag-handle" title="Drag to reorder">⋮⋮</span>
+              <div class="row-item" data-ritem="1" data-rkind="orig" data-rsi="${i}" data-ridx="${fi}">
+                <span class="drag-handle" onpointerdown="startPtrDrag('orig',${i},${fi},'${esc(o.name)}',event)" title="Drag anywhere (auto-scrolls!)">⋮⋮</span>
                 <input type="checkbox" class="fchk-${i}" data-fi="${fi}">
+                <input type="text" class="pos-num" value="${fi + 1}" title="Type position # (e.g. 1) & press Enter" onchange="jumpPos('orig',${i},${fi},this.value)">
                 <input type="text" style="flex:2;min-width:130px;" value="${esc(o.name)}" onchange="renameOrig(${i},${fi},this.value)">
                 <input type="text" style="flex:2;min-width:130px;" value="${esc(o.url)}" onchange="SITE.subjects[${i}].originals[${fi}].url=cleanUrl(this.value);saveLocal()">
                 <input type="text" style="width:74px;" value="${esc(o.size || 'PDF')}" title="Size/Tag" onchange="SITE.subjects[${i}].originals[${fi}].size=this.value;saveLocal()">
                 <a class="btn btn-sky" href="${esc(o.url)}" target="_blank" rel="noopener noreferrer">↗</a>
-                <button type="button" class="btn" onclick="moveOrig(${i},${fi},-1,event)">▲</button>
-                <button type="button" class="btn" onclick="moveOrig(${i},${fi},1,event)">▼</button>
+                <button type="button" class="btn" title="Move to Top (#1)" onclick="jumpPos('orig',${i},${fi},1,event)">⤒</button>
+                <button type="button" class="btn" title="Move Up" onclick="moveOrig(${i},${fi},-1,event)">▲</button>
+                <button type="button" class="btn" title="Move Down" onclick="moveOrig(${i},${fi},1,event)">▼</button>
+                <button type="button" class="btn" title="Move to Bottom" onclick="jumpPos('orig',${i},${fi},${(s.originals||[]).length},event)">⤓</button>
                 <button type="button" class="btn btn-rose" title="Delete this PDF" onclick="deleteOrig(${i},${fi})">🗑</button>
               </div>
             `).join('')}
             ${(s.images || []).map((im, ii) => `
-              <div class="row-item" draggable="true" ondragstart="dragStart('img',${i},${ii},event)" ondragover="dragOverRow('img',${i},event)" ondragleave="dragLeaveRow(event)" ondrop="dropRow('img',${i},${ii},event)" style="background:var(--sky);">
-                <span class="drag-handle" title="Drag to reorder">⋮⋮</span>
+              <div class="row-item" data-ritem="1" data-rkind="img" data-rsi="${i}" data-ridx="${ii}" style="background:var(--sky);">
+                <span class="drag-handle" onpointerdown="startPtrDrag('img',${i},${ii},'${esc(im.name)}',event)" title="Drag anywhere (auto-scrolls!)">⋮⋮</span>
                 <input type="checkbox" class="ichk-${i}" data-ii="${ii}">
+                <input type="text" class="pos-num" value="${ii + 1}" title="Position #" onchange="jumpPos('img',${i},${ii},this.value)">
                 <span>🖼️</span>
                 <input type="text" style="flex:2;min-width:130px;" value="${esc(im.name)}" onchange="renameImg(${i},${ii},this.value)">
                 <input type="text" style="flex:2;min-width:130px;" value="${esc(im.url)}" onchange="SITE.subjects[${i}].images[${ii}].url=cleanUrl(this.value);saveLocal()">
                 <a class="btn" href="${esc(im.url)}" target="_blank" rel="noopener noreferrer">↗</a>
+                <button type="button" class="btn" title="To Top" onclick="jumpPos('img',${i},${ii},1,event)">⤒</button>
                 <button type="button" class="btn" onclick="moveImg(${i},${ii},-1,event)">▲</button>
                 <button type="button" class="btn" onclick="moveImg(${i},${ii},1,event)">▼</button>
+                <button type="button" class="btn" title="To Bottom" onclick="jumpPos('img',${i},${ii},${(s.images||[]).length},event)">⤓</button>
                 <button type="button" class="btn btn-rose" title="Delete this Image" onclick="deleteImg(${i},${ii})">🗑</button>
               </div>
             `).join('')}
@@ -861,6 +936,14 @@ function renderPanels() {
     if (d) d.open = true;
   });
   window.scrollTo(0, scrollY);
+  if (flashTarget) {
+    const movedEl = el.querySelector(`[data-rkind="${flashTarget.kind}"][data-rsi="${flashTarget.si}"][data-ridx="${flashTarget.idx}"]`);
+    if (movedEl) {
+      movedEl.classList.add('just-moved');
+      movedEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      setTimeout(() => movedEl.classList.remove('just-moved'), 700);
+    }
+  }
 }
 
 function esc(v) {
@@ -888,10 +971,7 @@ function dupPanel(i) {
 }
 function movePanel(i, dir, ev) {
   if (ev) { ev.preventDefault(); ev.stopPropagation(); }
-  const j = i + dir;
-  if (j < 0 || j >= SITE.subjects.length) return;
-  [SITE.subjects[i], SITE.subjects[j]] = [SITE.subjects[j], SITE.subjects[i]];
-  saveLocal(); renderPanels();
+  jumpPos('panel', 0, i, i + dir + 1);
 }
 function delPanel(i) {
   if (!confirm('Delete this subject panel?')) return;
